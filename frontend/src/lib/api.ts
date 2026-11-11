@@ -1,0 +1,119 @@
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001"
+).replace(/\/+$/, "");
+
+type ApiResponse<T> = {
+  message: string;
+  data: T;
+};
+
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<ApiResponse<T>> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
+    });
+  } catch {
+    throw new Error(
+      "Could not connect to Poysha. Check your internet connection and try again.",
+    );
+  }
+
+  let result: ApiResponse<T> & { message?: string };
+  try {
+    result = (await response.json()) as ApiResponse<T> & {
+      message?: string;
+    };
+  } catch {
+    throw new Error(
+      response.ok
+        ? "The server returned an invalid response."
+        : `The API returned an unexpected response (${response.status}). Check that the Poysha backend is running.`,
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(result.message || "Something went wrong. Please try again.");
+  }
+
+  return result;
+}
+
+export type CreatorAccount = {
+  id: number;
+  fullName: string;
+  email: string;
+  role: string;
+  username: string | null;
+  profilePhoto: string | null;
+  bio: string | null;
+};
+
+export type EarningsSummary = {
+  currency: string;
+  pendingAmount: string;
+  availableAmount: string;
+  paidAmount: string;
+  totalEarned: string;
+};
+
+export function registerCreator(input: {
+  fullName: string;
+  email: string;
+  username: string;
+  password: string;
+}) {
+  return request<{ user: CreatorAccount; profile: { username: string } }>(
+    "/api/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function loginCreator(input: { email: string; password: string }) {
+  return request<{ id: number; fullName: string; email: string; role: string }>(
+    "/api/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function getCurrentCreator() {
+  return request<CreatorAccount>("/api/auth/me");
+}
+
+export function getEarningsSummary() {
+  return request<EarningsSummary>("/api/creator/earnings");
+}
+
+export function updateCreatorProfile(input: {
+  bio: string;
+  profilePhoto: string | null;
+}) {
+  return request<Pick<CreatorAccount, "bio" | "profilePhoto" | "username">>(
+    "/api/creator/profile",
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function logoutCreator() {
+  return request<null>("/api/auth/logout", {
+    method: "POST",
+  });
+}
