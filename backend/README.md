@@ -8,7 +8,7 @@
 4. Run `npm run migrate` to apply the database migrations.
 5. Start the API with `npm run dev`.
 
-The API listens on port `5000` by default. `FRONTEND_URL` must be the frontend's HTTP or HTTPS origin; the API uses it for credentialed CORS.
+The API listens on port `5001` by default. `FRONTEND_URL` must be the frontend's HTTP or HTTPS origin; the API uses it for credentialed CORS.
 
 The frontend defaults to `http://localhost:5000` for API requests. For another API host, set `NEXT_PUBLIC_API_URL` in the frontend's `.env.local` file.
 

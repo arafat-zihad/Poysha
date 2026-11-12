@@ -518,7 +518,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                     </Button>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:max-w-md">
+                  <div className="mt-5 grid gap-3 sm:grid-cols-3 sm:max-w-2xl">
                     <div className="rounded-xl border border-neutral-200 px-4 py-3">
                       <p className="text-xs text-neutral-500">Available</p>
                       <p className="mt-1 text-base font-semibold">
@@ -529,6 +529,12 @@ export function CreatorDashboard({ username }: { username: string }) {
                       <p className="text-xs text-neutral-500">Pending</p>
                       <p className="mt-1 text-base font-semibold">
                         {formatAmount(earnings?.pendingAmount)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-neutral-200 px-4 py-3">
+                      <p className="text-xs text-neutral-500">Paid</p>
+                      <p className="mt-1 text-base font-semibold">
+                        {formatAmount(earnings?.paidAmount)}
                       </p>
                     </div>
                   </div>
@@ -567,11 +573,12 @@ export function CreatorDashboard({ username }: { username: string }) {
                 title="Analytics"
                 description="A clear view of your earnings and supporter activity."
               />
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   ["Total earnings", earnings?.totalEarned],
                   ["Available", earnings?.availableAmount],
                   ["Pending", earnings?.pendingAmount],
+                  ["Paid", earnings?.paidAmount],
                 ].map(([label, amount]) => (
                   <Card
                     key={label}

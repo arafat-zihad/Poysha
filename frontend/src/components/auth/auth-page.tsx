@@ -4,16 +4,23 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { normalizeUsername } from "@/src/lib/validations";
 import {
   getCurrentCreator,
   loginCreator,
   registerCreator,
 } from "@/src/lib/api";
 
-export function AuthPage({ mode }: { mode: "login" | "register" }) {
+export function AuthPage({
+  mode,
+  initialUsername = "",
+}: {
+  mode: "login" | "register";
+  initialUsername?: string;
+}) {
   const router = useRouter();
   const register = mode === "register";
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(normalizeUsername(initialUsername));
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,6 +36,11 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
     const email = String(data.get("email") ?? "").trim();
     const password = String(data.get("password") ?? "");
+
+    if (register && new TextEncoder().encode(password).byteLength > 72) {
+      setError("Password must be at most 72 UTF-8 bytes.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -72,7 +84,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             {register && <label>Full name<input name="fullName" required placeholder="Your name" /></label>}
             {register && (
               <>
-                <label>Username<div className="auth-url"><span>poysha.bd/</span><input name="username" required maxLength={30} pattern="[a-zA-Z0-9_]+" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} aria-label="Username" /></div></label>
+                <label>Username<div className="auth-url"><span>poysha.bd/</span><input name="username" required maxLength={30} pattern="[a-zA-Z0-9_]+" value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} aria-label="Username" /></div></label>
               </>
             )}
             <label>Email<input name="email" type="email" required placeholder="you@example.com" /></label>

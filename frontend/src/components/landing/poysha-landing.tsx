@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { normalizeUsername } from "@/src/lib/validations";
 
 const Arrow = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-[2]">
@@ -42,9 +43,9 @@ export function PoyshaLanding() {
         <form className="username-form" onSubmit={(e) => { e.preventDefault(); }}>
           <label className="username-box">
             <span>poysha.com/</span>
-            <input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))} placeholder="username" aria-label="Username" />
+            <input value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} maxLength={30} placeholder="username" aria-label="Username" />
           </label>
-          <Link href={`/register${username ? `?username=${username}` : ""}`} className="hero-button">Start my Page <Arrow /></Link>
+          <Link href={`/register${username ? `?username=${encodeURIComponent(username)}` : ""}`} className="hero-button">Start my Page <Arrow /></Link>
         </form>
       </section>
 

@@ -72,13 +72,15 @@ export function registerCreator(input: {
   username: string;
   password: string;
 }) {
-  return request<{ user: CreatorAccount; profile: { username: string } }>(
-    "/api/auth/register",
-    {
-      method: "POST",
-      body: JSON.stringify(input),
-    },
-  );
+  return request<{
+    user: Pick<CreatorAccount, "id" | "fullName" | "email" | "role">;
+    profile: Pick<CreatorAccount, "profilePhoto" | "bio"> & {
+      username: string;
+    };
+  }>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 export function loginCreator(input: { email: string; password: string }) {
