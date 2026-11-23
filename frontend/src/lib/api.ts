@@ -74,6 +74,26 @@ export type EarningsSummary = {
   totalEarned: string;
 };
 
+export type AnalyticsRow = { key: string; views: number };
+export type AnalyticsComparison = AnalyticsRow & { change: number | null };
+
+export type CreatorAnalytics = {
+  totalViews: number | null;
+  todayViews: number | null;
+  change: number | null;
+  series: { start: number; views: number }[] | null;
+  pages: AnalyticsComparison[] | null;
+  countries: AnalyticsComparison[] | null;
+  referrers: AnalyticsRow[] | null;
+  systems: AnalyticsRow[] | null;
+  devices: AnalyticsRow[] | null;
+  partial: boolean;
+};
+
+export function getCreatorAnalytics(signal: AbortSignal) {
+  return request<CreatorAnalytics>("/api/creator/analytics", { signal });
+}
+
 export function registerCreator(input: {
   fullName: string;
   email: string;
@@ -111,8 +131,8 @@ export function getPublicCreatorProfile(username: string) {
   );
 }
 
-export function getEarningsSummary() {
-  return request<EarningsSummary>("/api/creator/earnings");
+export function getEarningsSummary(signal?: AbortSignal) {
+  return request<EarningsSummary>("/api/creator/earnings", { signal });
 }
 
 export function updateCreatorProfile(input: {

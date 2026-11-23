@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CreatorPage } from "@/src/components/creator/creator-page";
 
 type CreatorPageProps = {
   params: Promise<{ username: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export async function generateMetadata({
@@ -17,8 +19,18 @@ export async function generateMetadata({
   };
 }
 
-async function CreatorPageContent({ params }: CreatorPageProps) {
+async function CreatorPageContent({ params, searchParams }: CreatorPageProps) {
   const { username } = await params;
+  const canonical = username.toLowerCase();
+  if (canonical !== username && /^[a-z0-9_]{1,30}$/.test(canonical) && canonical !== "login" && canonical !== "register") {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(await searchParams)) {
+      if (value !== undefined) {
+        for (const item of Array.isArray(value) ? value : [value]) query.append(key, item);
+      }
+    }
+    redirect(`/${canonical}${query.size ? `?${query}` : ""}`);
+  }
 
   return <CreatorPage username={username} />;
 }
@@ -35,7 +47,7 @@ export default function PublicCreatorPage(props: CreatorPageProps) {
         </main>
       }
     >
-      <CreatorPageContent params={props.params} />
+      <CreatorPageContent {...props} />
     </Suspense>
   );
 }

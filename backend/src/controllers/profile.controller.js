@@ -1,5 +1,6 @@
 const { eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
+const { reservedUsernames } = require("../config/reserved-usernames");
 const { creatorEarnings, creatorProfiles } = require("../db/schema");
 
 const updateProfile = async (req, res) => {
@@ -55,6 +56,14 @@ const updateProfile = async (req, res) => {
 
     if (username !== undefined) {
       updates.username = username.trim().toLowerCase();
+      if (reservedUsernames.has(updates.username)) {
+        return res.status(409).json({ message: "This username is reserved by Poysha." });
+      }
+      updates.usernameAssignedAt = sql`CASE
+        WHEN lower(${creatorProfiles.username}) = ${updates.username}
+          THEN ${creatorProfiles.usernameAssignedAt}
+        ELSE clock_timestamp()
+      END`;
     }
 
     if (bio !== undefined) {

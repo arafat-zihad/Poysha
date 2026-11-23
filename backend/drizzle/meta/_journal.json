@@ -15,6 +15,13 @@
       "when": 1794369600000,
       "tag": "0001_earnings_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795445058612,
+      "tag": "0002_curious_ben_urich",
+      "breakpoints": true
     }
   ]
 }

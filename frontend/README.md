@@ -16,6 +16,21 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Chokh Analytics
+
+Create a site in your [Chokh instance](https://chokh.dev/quickstart/) and set these variables in `frontend/.env.local` or in the frontend deployment environment before building. The integration requires Node.js 22 or later.
+
+```dotenv
+NEXT_PUBLIC_CHOKH_URL=https://analytics.example.com
+NEXT_PUBLIC_CHOKH_SITE_ID=your_site_id
+```
+
+Restart the development server or rebuild the deployment, visit a creator's public page, and check for a pageview in Chokh. Both variables are required to load the tracker. Pageviews go through `/_pa/collect`. The in-app Analytics tab uses the [backend's read-only Chokh integration](../backend/README.md#chokh-analytics).
+
+For production on Vercel, set the server-only `CHOKH_PROXY_SECRET` in the frontend and set the same secret plus `REAL_IP_HEADER=X-Chokh-Forwarded-For` in Chokh. For other hosting, configure the collection route's address reader for the header that your own edge overwrites before enabling signed forwarding. Without forwarding, Chokh can attribute geography and cookieless visitor deduplication to the proxy. See [Chokh's Next.js guide](https://chokh.dev/nextjs/) and [first-party tracking guide](https://chokh.dev/first-party/).
+
+The tracker runs from the root layout. To retain only public creator traffic, exclude `/`, `/login`, `/register`, and `/dashboard/*` in the Chokh site's path settings. Creator reports always filter to that creator's public path.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

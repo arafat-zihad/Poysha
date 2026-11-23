@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const { eq, sql } = require("drizzle-orm");
 
 const { db } = require("../config/db");
+const { reservedUsernames } = require("../config/reserved-usernames");
 const { users, creatorProfiles } = require("../db/schema");
 
 const setSessionCookie = (res, user) => {
@@ -67,6 +68,10 @@ const register = async (req, res) => {
         message:
           "Username must contain only letters, numbers, and underscores (maximum 30 characters).",
       });
+    }
+
+    if (reservedUsernames.has(normalizedUsername)) {
+      return res.status(409).json({ message: "This username is reserved by Poysha." });
     }
 
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {

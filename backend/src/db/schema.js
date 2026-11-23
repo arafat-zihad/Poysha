@@ -62,6 +62,13 @@ const creatorProfiles = pgTable(
 
     username: varchar("username", { length: 30 }).notNull(),
 
+    usernameAssignedAt: timestamp("username_assigned_at", {
+      withTimezone: true,
+      mode: "date",
+    })
+      .notNull()
+      .defaultNow(),
+
     profilePhoto: text("profile_photo"),
 
     bio: varchar("bio", { length: 300 }),

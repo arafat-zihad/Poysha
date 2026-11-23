@@ -34,6 +34,7 @@ import {
   type CreatorAccount,
   type EarningsSummary,
 } from "@/src/lib/api";
+import { CreatorAnalytics } from "./creator-analytics";
 import { useSiteHost } from "@/src/lib/use-site-host";
 
 type DashboardSection = "home" | "analytics" | "settings";
@@ -50,7 +51,8 @@ const navigation: {
 ];
 
 function formatAmount(amount: string | undefined, currency = "BDT") {
-  const parsedAmount = Number(amount ?? 0);
+  if (amount === undefined) return "—";
+  const parsedAmount = Number(amount);
 
   if (!Number.isFinite(parsedAmount)) {
     return "0";
@@ -153,6 +155,7 @@ export function CreatorDashboard({ username }: { username: string }) {
   const [section, setSection] = useState<DashboardSection>("home");
   const [profile, setProfile] = useState<CreatorAccount | null>(null);
   const [earnings, setEarnings] = useState<EarningsSummary | null>(null);
+  const [earningsUnavailable, setEarningsUnavailable] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -165,8 +168,8 @@ export function CreatorDashboard({ username }: { username: string }) {
   useEffect(() => {
     let isCurrent = true;
 
-    Promise.all([getCurrentCreator(), getEarningsSummary()])
-      .then(([accountResult, earningsResult]) => {
+    getCurrentCreator()
+      .then((accountResult) => {
         if (!isCurrent) return;
 
         const account = accountResult.data;
@@ -180,7 +183,6 @@ export function CreatorDashboard({ username }: { username: string }) {
         }
 
         setProfile(account);
-        setEarnings(earningsResult.data);
       })
       .catch((loadError: unknown) => {
         if (!isCurrent) return;
@@ -207,6 +209,22 @@ export function CreatorDashboard({ username }: { username: string }) {
       isCurrent = false;
     };
   }, [router, username]);
+
+  const accountId = profile?.id;
+  useEffect(() => {
+    if (!accountId) return;
+    const controller = new AbortController();
+
+    getEarningsSummary(controller.signal)
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setEarnings(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setEarningsUnavailable(true);
+      });
+
+    return () => controller.abort();
+  }, [accountId]);
 
   async function copyProfileUrl() {
     try {
@@ -391,7 +409,7 @@ export function CreatorDashboard({ username }: { username: string }) {
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-[1120px] px-4 pb-10 pt-7 sm:px-8 sm:pt-10 lg:px-10">
+        <div className={`mx-auto w-full px-4 pb-10 pt-7 sm:px-8 sm:pt-10 lg:px-10 ${section === "analytics" ? "max-w-[1180px]" : "max-w-[1120px]"}`}>
           <nav
             className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-neutral-200 bg-white p-1 lg:hidden"
             aria-label="Dashboard navigation"
@@ -480,6 +498,9 @@ export function CreatorDashboard({ username }: { username: string }) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="px-6 pb-6 pt-5 sm:px-8 sm:pb-8">
+                  {earningsUnavailable && (
+                    <p role="status" className="mb-3 text-sm text-neutral-500">Earnings are temporarily unavailable.</p>
+                  )}
                   <div className="mb-2 flex items-center gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-400">
                       Local
@@ -570,55 +591,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             </div>
           )}
 
-          {section === "analytics" && (
-            <div>
-              <SectionHeading
-                eyebrow="Your creator space"
-                title="Analytics"
-                description="A clear view of your earnings and supporter activity."
-              />
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  ["Total earnings", earnings?.totalEarned],
-                  ["Available", earnings?.availableAmount],
-                  ["Pending", earnings?.pendingAmount],
-                  ["Paid", earnings?.paidAmount],
-                ].map(([label, amount]) => (
-                  <Card
-                    key={label}
-                    className="rounded-2xl border-neutral-200 bg-white shadow-sm"
-                  >
-                    <CardContent className="p-5">
-                      <p className="text-sm text-neutral-500">{label}</p>
-                      <p className="mt-3 text-2xl font-bold tracking-tight">
-                        {formatAmount(amount)}
-                      </p>
-                      <p className="mt-2 text-xs text-neutral-400">BDT · All time</p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-              <Card className="mt-5 rounded-2xl border-neutral-200 bg-white shadow-sm">
-                <CardContent className="flex min-h-[300px] flex-col items-center justify-center px-6 py-12 text-center">
-                  <span className="grid size-14 place-items-center rounded-full bg-neutral-100 text-neutral-500">
-                    <BarChart3 className="size-6" />
-                  </span>
-                  <h2 className="mt-4 text-lg font-bold">Your analytics will appear here</h2>
-                  <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500">
-                    As you receive support, your activity and earnings history will be available on this page.
-                  </p>
-                  <Button
-                    variant="outline"
-                    className="mt-5 gap-2"
-                    onClick={() => void copyProfileUrl()}
-                  >
-                    <Copy />
-                    Share your page
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-          )}
+          {section === "analytics" && <CreatorAnalytics key={profile.username} />}
 
           {section === "settings" && (
             <div>
