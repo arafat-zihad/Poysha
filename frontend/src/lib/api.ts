@@ -59,7 +59,7 @@ export type CreatorAccount = {
 };
 
 export type PublicCreatorProfile = Omit<
-  Pick<CreatorAccount, "username" | "profilePhoto" | "bio">,
+  Pick<CreatorAccount, "username" | "fullName" | "profilePhoto" | "bio">,
   "username"
 > & {
   username: string;
@@ -135,11 +135,15 @@ export function getEarningsSummary(signal?: AbortSignal) {
   return request<EarningsSummary>("/api/creator/earnings", { signal });
 }
 
-export function updateCreatorProfile(input: {
+export type CreatorProfileUpdate = {
+  fullName: string;
+  username: string;
   bio: string;
   profilePhoto: string | null;
-}) {
-  return request<Pick<CreatorAccount, "bio" | "profilePhoto" | "username">>(
+};
+
+export function updateCreatorProfile(input: CreatorProfileUpdate) {
+  return request<Pick<CreatorAccount, "fullName" | "bio" | "profilePhoto" | "username">>(
     "/api/creator/profile",
     {
       method: "PATCH",

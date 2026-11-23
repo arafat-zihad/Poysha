@@ -1,0 +1,219 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { Check, Copy, ExternalLink, LoaderCircle, Upload } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { CreatorAccount, CreatorProfileUpdate } from "@/src/lib/api";
+import { normalizeUsername } from "@/src/lib/validations";
+
+async function preparePhoto(file: File) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    throw new Error("Choose a JPG, PNG, or WebP image up to 10 MB.");
+  }
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const size = Math.min(image.width, image.height);
+    canvas.width = canvas.height = Math.min(320, size);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Could not prepare the photo.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.85, 0.7, 0.5, 0.35]) {
+      const photo = canvas.toDataURL("image/jpeg", quality);
+      if (photo.startsWith("data:image/jpeg;base64,") && photo.length <= 80_023) return photo;
+    }
+    throw new Error("Could not compress this image. Choose a smaller photo.");
+  } finally {
+    image.close();
+  }
+}
+
+function externalPhoto(value: string) {
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function CreatorProfileSettings({
+  profile, publicUrl, isCopied, isSaving, onCopy, onSave,
+}: {
+  profile: CreatorAccount;
+  publicUrl: string;
+  isCopied: boolean;
+  isSaving: boolean;
+  onCopy: () => void;
+  onSave: (changes: CreatorProfileUpdate) => Promise<void>;
+}) {
+  const [fullName, setFullName] = useState(profile.fullName);
+  const [username, setUsername] = useState(profile.username ?? "");
+  const [bio, setBio] = useState(profile.bio ?? "");
+  const [photoUrl, setPhotoUrl] = useState(profile.profilePhoto?.startsWith("data:") ? "" : profile.profilePhoto ?? "");
+  const [uploadedPhoto, setUploadedPhoto] = useState(profile.profilePhoto?.startsWith("data:image/jpeg;base64,") ? profile.profilePhoto : null);
+  const [preview, setPreview] = useState<{ src: string; loaded: boolean }>();
+  const [photoError, setPhotoError] = useState("");
+  const [isPreparing, setIsPreparing] = useState(false);
+
+  const link = photoUrl.trim();
+  const source = uploadedPhoto ?? externalPhoto(link);
+  const photoChanged = source !== profile.profilePhoto;
+  const previewFailed = Boolean(source && preview?.src === source && !preview.loaded);
+  const previewPending = Boolean(source && photoChanged && preview?.src !== source);
+  const invalidLink = Boolean(link && !source);
+  const busy = isPreparing || isSaving;
+  const photoMessage = photoError || (invalidLink
+    ? "Enter a valid HTTP or HTTPS image URL."
+    : previewFailed ? "This image could not load. Try a direct image link or upload a file."
+    : previewPending ? "Checking image…" : "");
+
+  async function selectPhoto(file: File) {
+    setPhotoError("");
+    setIsPreparing(true);
+    try {
+      const photo = await preparePhoto(file);
+      if (photo !== source) setPreview(undefined);
+      setUploadedPhoto(photo);
+      setPhotoUrl("");
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "Could not open this image.");
+    } finally {
+      setIsPreparing(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || invalidLink || previewPending || (photoChanged && previewFailed)) return;
+    void onSave({ fullName: fullName.trim(), username, bio, profilePhoto: source });
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <fieldset disabled={busy} className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Card className="min-w-0 gap-5 rounded-2xl border border-neutral-200 bg-white py-5 shadow-sm ring-0 sm:py-6">
+          <CardHeader className="px-5 sm:px-6">
+            <CardTitle className="text-lg font-semibold">Public profile</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-5 px-5 sm:px-6">
+            <div className="grid gap-2">
+              <Label htmlFor="settings-full-name">Full name</Label>
+              <Input id="settings-full-name" autoComplete="name" required maxLength={100} value={fullName}
+                onChange={(event) => setFullName(event.target.value)} className="h-10 border-neutral-200" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="settings-username">Username</Label>
+              <div className="relative">
+                <span aria-hidden="true" className="absolute inset-y-0 left-3 grid place-items-center text-neutral-500">@</span>
+                <Input id="settings-username" autoComplete="off" required maxLength={30} pattern="[a-z0-9_]+"
+                  aria-describedby="settings-username-help" value={username}
+                  onChange={(event) => setUsername(normalizeUsername(event.target.value))} className="h-10 border-neutral-200 pl-8" />
+              </div>
+              <p id="settings-username-help" className="text-xs leading-5 text-neutral-500">
+                Changing your username gives you a new public link and starts analytics for the new link.
+              </p>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="settings-bio">Bio</Label>
+              <Textarea id="settings-bio" rows={5} maxLength={300} value={bio} aria-describedby="settings-bio-count"
+                onChange={(event) => setBio(event.target.value)} placeholder="Tell supporters what you create."
+                className="min-h-28 resize-y border-neutral-200 px-3 py-2" />
+              <p id="settings-bio-count" className="text-right text-xs text-neutral-500">{bio.length} / 300</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid min-w-0 content-start gap-5">
+          <Card className="min-w-0 gap-4 rounded-2xl border border-neutral-200 bg-white py-5 shadow-sm ring-0 sm:py-6">
+            <CardHeader className="px-5 sm:px-6">
+              <CardTitle className="text-lg font-semibold">Profile photo</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 px-5 sm:px-6">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-[#ffdf00] text-xl font-bold text-neutral-900">
+                  {fullName.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase()}
+                  {source && !previewFailed && (
+                    <Image key={source} src={source} alt="Profile photo preview" fill sizes="80px" unoptimized
+                      className="object-cover" onLoad={() => setPreview({ src: source, loaded: true })}
+                      onError={() => setPreview({ src: source, loaded: false })} />
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 px-3 focus-within:ring-2 focus-within:ring-neutral-400">
+                    <Upload className="size-4" aria-hidden="true" />
+                    {isPreparing ? "Preparing…" : "Upload photo"}
+                    <Input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) void selectPhoto(file);
+                      }} />
+                  </Label>
+                  {(source || photoUrl) && (
+                    <Button type="button" variant="ghost" size="lg" onClick={() => {
+                      setUploadedPhoto(null);
+                      setPhotoUrl("");
+                      setPreview(undefined);
+                      setPhotoError("");
+                    }}>Remove</Button>
+                  )}
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="settings-photo-url">Or use an image link</Label>
+                <Input id="settings-photo-url" type="url" placeholder="https://example.com/photo.jpg"
+                  value={photoUrl} className="h-10 border-neutral-200"
+                  aria-invalid={invalidLink || previewFailed} aria-describedby="settings-photo-status"
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (externalPhoto(value.trim()) !== source) setPreview(undefined);
+                    setUploadedPhoto(null);
+                    setPhotoUrl(value);
+                    setPhotoError("");
+                  }} />
+                <p id="settings-photo-status" role="status" className={`text-xs leading-5 ${photoError || invalidLink || previewFailed ? "text-red-700" : "text-neutral-500"}`}>
+                  {photoMessage || "JPG, PNG, or WebP up to 10 MB."}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3 rounded-2xl border border-neutral-200 bg-white py-4 shadow-sm ring-0">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6">
+              <div className="min-w-0">
+                <p className="font-semibold">Public page</p>
+                <p className="mt-1 break-all text-xs text-neutral-500">{publicUrl}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="icon" aria-label={isCopied ? "Public link copied" : "Copy public link"} onClick={onCopy}>
+                  {isCopied ? <Check /> : <Copy />}
+                </Button>
+                <Button variant="outline" size="icon" aria-label="View public page" nativeButton={false}
+                  render={<Link href={`/${encodeURIComponent(profile.username ?? "")}`} />}>
+                  <ExternalLink />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="flex justify-end md:col-span-2">
+          <Button type="submit" disabled={busy || !fullName.trim() || !username || invalidLink || previewPending || (photoChanged && previewFailed)}
+            className="h-10 bg-neutral-950 px-5 text-white hover:bg-neutral-800">
+            {isSaving && <LoaderCircle className="animate-spin" />}
+            {isSaving ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}

@@ -14,7 +14,7 @@ export function CreatorAbout({ profile }: { profile: PublicCreatorProfile }) {
           About
         </p>
         <CardTitle className="break-words border-b border-[#e9e8e3] pb-4 text-[23px] font-bold tracking-[-.5px] text-neutral-950">
-          {profile.username}
+          {profile.fullName}
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0 pt-0">

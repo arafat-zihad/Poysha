@@ -20,7 +20,7 @@ export function CreatorActivity({ profile }: { profile: PublicCreatorProfile }) 
         {profile.supporters === 0 ? (
           <p className="m-0 text-sm text-[#77766f]">
             Be the first to support{" "}
-            <strong className="text-neutral-950">{profile.username}</strong>!
+            <strong className="text-neutral-950">{profile.fullName}</strong>!
           </p>
         ) : (
           <p className="m-0 text-sm text-[#77766f]">

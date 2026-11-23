@@ -8,7 +8,6 @@ import {
   BarChart3,
   Check,
   ChevronRight,
-  CircleHelp,
   Copy,
   ExternalLink,
   Heart,
@@ -32,8 +31,10 @@ import {
   logoutCreator,
   updateCreatorProfile,
   type CreatorAccount,
+  type CreatorProfileUpdate,
   type EarningsSummary,
 } from "@/src/lib/api";
+import { CreatorProfileSettings } from "./creator-profile-settings";
 import { CreatorAnalytics } from "./creator-analytics";
 import { useSiteHost } from "@/src/lib/use-site-host";
 
@@ -238,20 +239,18 @@ export function CreatorDashboard({ username }: { username: string }) {
     }
   }
 
-  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveProfile(changes: CreatorProfileUpdate) {
     if (!profile) return;
 
-    const formData = new FormData(event.currentTarget);
     setIsSaving(true);
     setError("");
     setNotice("");
 
     try {
-      const result = await updateCreatorProfile({
-        bio: String(formData.get("bio") ?? ""),
-        profilePhoto: String(formData.get("profilePhoto") ?? "").trim() || null,
-      });
+      const result = await updateCreatorProfile(changes);
+      if (result.data.username && result.data.username !== username) {
+        router.replace(`/dashboard/${encodeURIComponent(result.data.username)}`);
+      }
       setProfile({ ...profile, ...result.data });
       setNotice("Your profile has been updated.");
     } catch (saveError) {
@@ -464,25 +463,22 @@ export function CreatorDashboard({ username }: { username: string }) {
           )}
 
           {section === "home" && (
-            <div className="space-y-6">
-              <Card className="rounded-2xl border-neutral-200 bg-white shadow-sm">
-                <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
+            <div className="space-y-5 sm:space-y-8">
+              <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
+                <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                   <div className="flex min-w-0 items-center gap-4">
-                    <ProfileAvatar profile={profile} className="size-[62px] text-lg" />
+                    <ProfileAvatar profile={profile} className="size-14 text-lg ring-2 ring-neutral-200 sm:size-[62px]" />
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-neutral-500">
-                        Welcome to your creator space
-                      </p>
-                      <h1 className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">
+                      <h1 className="break-words text-xl font-bold tracking-tight sm:text-[22px]">
                         Hi, {profile.fullName}
                       </h1>
-                      <p className="mt-1 truncate text-sm text-neutral-500">
+                      <p className="mt-1 break-all text-sm text-neutral-500">
                         {publicUrl}
                       </p>
                     </div>
                   </div>
                   <Button
-                    className="h-11 shrink-0 gap-2 rounded-full bg-neutral-950 px-5 text-white shadow-sm hover:bg-neutral-800"
+                    className="h-11 w-fit shrink-0 gap-2 rounded-full bg-neutral-950 px-6 font-semibold text-white shadow-md hover:bg-neutral-800"
                     onClick={() => void copyProfileUrl()}
                   >
                     {isCopied ? <Check /> : <ExternalLink />}
@@ -491,13 +487,13 @@ export function CreatorDashboard({ username }: { username: string }) {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-2xl border-neutral-200 bg-white shadow-sm">
-                <CardHeader className="px-6 pb-0 pt-6 sm:px-8 sm:pt-8">
+              <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
+                <CardHeader className="px-5 pb-0 pt-5 sm:px-8 sm:pt-8">
                   <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
                     Earnings
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="px-6 pb-6 pt-5 sm:px-8 sm:pb-8">
+                <CardContent className="px-5 pb-5 pt-4 sm:px-8 sm:pb-8 sm:pt-5">
                   {earningsUnavailable && (
                     <p role="status" className="mb-3 text-sm text-neutral-500">Earnings are temporarily unavailable.</p>
                   )}
@@ -505,11 +501,11 @@ export function CreatorDashboard({ username }: { username: string }) {
                     <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-400">
                       Local
                     </span>
-                    <span className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500">
+                    <span className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500">
                       BDT
                     </span>
                   </div>
-                  <p className="flex items-baseline gap-2 text-5xl font-bold tracking-tight sm:text-[56px]">
+                  <p className="flex flex-wrap items-baseline gap-x-1.5 break-all text-5xl font-bold leading-none tracking-tight tabular-nums sm:text-[54px]">
                     <span className="text-3xl text-neutral-400 sm:text-4xl">৳</span>
                     <span>
                       {formatAmount(earnings?.totalEarned, "BDT").replace(
@@ -519,7 +515,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                     </span>
                   </p>
 
-                  <div className="mt-7 grid gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-5 sm:py-4">
+                  <div className="mt-6 grid gap-3 rounded-2xl border border-neutral-200 bg-neutral-100/75 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ffdf00] text-lg font-black text-neutral-950">
                         P
@@ -535,7 +531,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                     </div>
                     <Button
                       variant="outline"
-                      className="h-10 gap-2 border-neutral-300 bg-white"
+                      className="h-10 w-fit gap-2 rounded-xl border-neutral-200 bg-white px-4"
                       onClick={() => setSection("settings")}
                     >
                       Edit profile
@@ -543,22 +539,22 @@ export function CreatorDashboard({ username }: { username: string }) {
                     </Button>
                   </div>
 
-                  <div className="mt-5 grid gap-3 sm:grid-cols-3 sm:max-w-2xl">
-                    <div className="rounded-xl border border-neutral-200 px-4 py-3">
+                  <div className="mt-5 grid grid-cols-3 divide-x divide-neutral-200 rounded-xl border border-neutral-200 sm:max-w-lg">
+                    <div className="min-w-0 px-2.5 py-2 sm:px-4">
                       <p className="text-xs text-neutral-500">Available</p>
-                      <p className="mt-1 text-base font-semibold">
+                      <p className="mt-1 break-all text-sm font-semibold tabular-nums sm:text-base">
                         {formatAmount(earnings?.availableAmount)}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-neutral-200 px-4 py-3">
+                    <div className="min-w-0 px-2.5 py-2 sm:px-4">
                       <p className="text-xs text-neutral-500">Pending</p>
-                      <p className="mt-1 text-base font-semibold">
+                      <p className="mt-1 break-all text-sm font-semibold tabular-nums sm:text-base">
                         {formatAmount(earnings?.pendingAmount)}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-neutral-200 px-4 py-3">
+                    <div className="min-w-0 px-2.5 py-2 sm:px-4">
                       <p className="text-xs text-neutral-500">Paid</p>
-                      <p className="mt-1 text-base font-semibold">
+                      <p className="mt-1 break-all text-sm font-semibold tabular-nums sm:text-base">
                         {formatAmount(earnings?.paidAmount)}
                       </p>
                     </div>
@@ -566,10 +562,10 @@ export function CreatorDashboard({ username }: { username: string }) {
                 </CardContent>
               </Card>
 
-              <Card className="min-h-[270px] rounded-2xl border-neutral-200 bg-white shadow-sm">
-                <CardContent className="flex min-h-[270px] flex-col items-center justify-center px-6 py-12 text-center">
-                  <span className="grid size-[68px] place-items-center rounded-full bg-neutral-100 text-neutral-400">
-                    <Heart className="size-7" strokeWidth={1.7} />
+              <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
+                <CardContent className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center sm:min-h-[300px]">
+                  <span className="grid size-16 place-items-center rounded-full bg-neutral-100 text-neutral-400">
+                    <Heart className="size-5" strokeWidth={1.7} />
                   </span>
                   <h2 className="mt-5 text-lg font-bold tracking-tight">
                     No supporters yet
@@ -580,7 +576,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                   </p>
                   <Button
                     variant="outline"
-                    className="mt-5 gap-2 border-neutral-300"
+                    className="mt-4 gap-2 rounded-full border-neutral-200 px-4"
                     onClick={() => void copyProfileUrl()}
                   >
                     {isCopied ? <Check /> : <Copy />}
@@ -600,86 +596,15 @@ export function CreatorDashboard({ username }: { username: string }) {
                 title="Settings"
                 description="Update what supporters see on your creator page."
               />
-              <Card className="max-w-2xl rounded-2xl border-neutral-200 bg-white shadow-sm">
-                <CardHeader className="px-6 pt-6 sm:px-7 sm:pt-7">
-                  <CardTitle className="text-lg font-bold">Public profile</CardTitle>
-                  <p className="text-sm text-neutral-500">
-                    Help your audience get to know the creator behind the work.
-                  </p>
-                </CardHeader>
-                <CardContent className="px-6 pb-6 sm:px-7 sm:pb-7">
-                  <div className="mb-6 flex items-center gap-3">
-                    <ProfileAvatar profile={profile} className="size-12 text-sm" />
-                    <div>
-                      <p className="text-sm font-semibold">{profile.fullName}</p>
-                      <p className="mt-1 text-xs text-neutral-500">@{profile.username}</p>
-                    </div>
-                  </div>
-
-                  <form className="space-y-5" onSubmit={saveProfile}>
-                    <label className="grid gap-2 text-sm font-medium" htmlFor="profilePhoto">
-                      Profile photo URL
-                      <input
-                        id="profilePhoto"
-                        name="profilePhoto"
-                        type="url"
-                        defaultValue={profile.profilePhoto ?? ""}
-                        placeholder="https://example.com/your-photo.jpg"
-                        className="h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition focus:border-neutral-500 focus:ring-2 focus:ring-neutral-200"
-                      />
-                      <span className="text-xs font-normal text-neutral-500">
-                        Use a publicly accessible image URL.
-                      </span>
-                    </label>
-                    <label className="grid gap-2 text-sm font-medium" htmlFor="bio">
-                      Bio
-                      <textarea
-                        id="bio"
-                        name="bio"
-                        maxLength={300}
-                        rows={4}
-                        defaultValue={profile.bio ?? ""}
-                        placeholder="Tell your supporters what you create..."
-                        className="resize-y rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm leading-6 outline-none transition focus:border-neutral-500 focus:ring-2 focus:ring-neutral-200"
-                      />
-                      <span className="text-xs font-normal text-neutral-500">
-                        Up to 300 characters.
-                      </span>
-                    </label>
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                          Public page
-                        </p>
-                        <p className="mt-1 truncate text-sm font-medium">{publicUrl}</p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label="Copy public page link"
-                        onClick={() => void copyProfileUrl()}
-                      >
-                        {isCopied ? <Check /> : <Copy />}
-                      </Button>
-                    </div>
-                    <div className="flex flex-col-reverse items-start justify-between gap-4 border-t border-neutral-200 pt-5 sm:flex-row sm:items-center">
-                      <p className="flex items-center gap-2 text-xs text-neutral-500">
-                        <CircleHelp className="size-4" />
-                        Your username can&apos;t be changed here.
-                      </p>
-                      <Button
-                        type="submit"
-                        disabled={isSaving}
-                        className="bg-neutral-950 px-5 text-white hover:bg-neutral-800"
-                      >
-                        {isSaving && <LoaderCircle className="animate-spin" />}
-                        {isSaving ? "Saving..." : "Save changes"}
-                      </Button>
-                    </div>
-                  </form>
-                </CardContent>
-              </Card>
+              <CreatorProfileSettings
+                key={profile.id}
+                profile={profile}
+                publicUrl={publicUrl}
+                isCopied={isCopied}
+                isSaving={isSaving}
+                onCopy={() => void copyProfileUrl()}
+                onSave={saveProfile}
+              />
             </div>
           )}
 

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { withChokh } from "@chokh/next/config";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   /* config options here */
   experimental: {
     agentFeedback: true,
