@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -116,7 +117,7 @@ export function CreatorPage({ username }: { username: string }) {
           <CreatorActivity profile={profile} />
         </div>
         <aside>
-          <CreatorSupportCard creatorName={profile.fullName} />
+          <CreatorSupportCard creatorName={profile.fullName} username={profile.username} mockCheckoutEnabled={profile.mockCheckoutEnabled} />
         </aside>
       </div>
       <footer className="relative mx-auto mt-8 flex min-h-24 w-full max-w-[1196px] items-center justify-between gap-4 border-t border-[#e9e8e3] text-xs text-neutral-500">
@@ -124,9 +125,7 @@ export function CreatorPage({ username }: { username: string }) {
           className="flex items-center gap-2 font-extrabold text-neutral-950"
           href="/"
         >
-          <span className="grid size-7 place-items-center rounded-lg bg-[#ffdf00] text-base">
-            p
-          </span>
+          <Image src="/poysha-logo.png" alt="" width={28} height={28} className="rounded-lg" />
           Poysha
         </Link>
         <p className="hidden sm:block">Simple support for creators.</p>

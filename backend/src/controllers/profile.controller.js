@@ -1,5 +1,6 @@
 const { eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
+const { mockCheckoutEnabled, mockSupportCount } = require("../config/mock-payments");
 const { reservedUsernames } = require("../config/reserved-usernames");
 const { creatorEarnings, creatorProfiles, users } = require("../db/schema");
 
@@ -177,7 +178,7 @@ const getPublicProfile = async (req, res) => {
         bio: creatorProfiles.bio,
         profilePhoto: creatorProfiles.profilePhoto,
         fullName: users.fullName,
-        supporters: sql`COUNT(${creatorEarnings.id})::int`,
+        supporters: sql`(COUNT(${creatorEarnings.id}) + ${mockSupportCount})::int`,
       })
       .from(creatorProfiles)
       .innerJoin(users, eq(creatorProfiles.userId, users.id))
@@ -203,7 +204,7 @@ const getPublicProfile = async (req, res) => {
 
     return res.status(200).json({
       message: "Creator page retrieved successfully.",
-      data: profile,
+      data: { ...profile, mockCheckoutEnabled },
     });
   } catch (error) {
     console.error("Get public profile error:", error);

@@ -64,6 +64,7 @@ export type PublicCreatorProfile = Omit<
 > & {
   username: string;
   supporters: number;
+  mockCheckoutEnabled: boolean;
 };
 
 export type EarningsSummary = {
@@ -72,7 +73,40 @@ export type EarningsSummary = {
   availableAmount: string;
   paidAmount: string;
   totalEarned: string;
+  supporters: number;
+  mockCheckoutEnabled: boolean;
 };
+
+export type MockCheckout = {
+  amount: string;
+  status: "pending" | "completed" | "cancelled" | "expired";
+  username: string;
+  creatorName: string;
+};
+
+export function createMockCheckout(input: {
+  username: string;
+  amount: string;
+  supporterName: string;
+  message: string;
+  agreed: boolean;
+}) {
+  return request<{ id: string }>("/api/mock-payments", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function getMockCheckout(id: string, signal: AbortSignal) {
+  return request<MockCheckout>(`/api/mock-payments/${encodeURIComponent(id)}`, { signal, cache: "no-store" });
+}
+
+export function finishMockCheckout(id: string, action: "pay" | "cancel") {
+  return request<MockCheckout>(`/api/mock-payments/${encodeURIComponent(id)}`, {
+    method: "POST",
+    body: JSON.stringify({ action }),
+  });
+}
 
 export type AnalyticsRow = { key: string; views: number };
 export type AnalyticsComparison = AnalyticsRow & { change: number | null };
@@ -128,11 +162,12 @@ export function getCurrentCreator() {
 export function getPublicCreatorProfile(username: string) {
   return request<PublicCreatorProfile>(
     `/api/creator/profile/${encodeURIComponent(username)}`,
+    { cache: "no-store" },
   );
 }
 
 export function getEarningsSummary(signal?: AbortSignal) {
-  return request<EarningsSummary>("/api/creator/earnings", { signal });
+  return request<EarningsSummary>("/api/creator/earnings", { signal, cache: "no-store" });
 }
 
 export type CreatorProfileUpdate = {

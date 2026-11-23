@@ -214,17 +214,29 @@ export function CreatorDashboard({ username }: { username: string }) {
   const accountId = profile?.id;
   useEffect(() => {
     if (!accountId) return;
-    const controller = new AbortController();
+    let currentRequest: AbortController;
 
-    getEarningsSummary(controller.signal)
-      .then(({ data }) => {
-        if (!controller.signal.aborted) setEarnings(data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setEarningsUnavailable(true);
-      });
+    function refreshEarnings() {
+      currentRequest?.abort();
+      const controller = new AbortController();
+      currentRequest = controller;
+      getEarningsSummary(controller.signal)
+        .then(({ data }) => {
+          if (controller.signal.aborted) return;
+          setEarnings(data);
+          setEarningsUnavailable(false);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setEarningsUnavailable(true);
+        });
+    }
 
-    return () => controller.abort();
+    refreshEarnings();
+    window.addEventListener("focus", refreshEarnings);
+    return () => {
+      currentRequest.abort();
+      window.removeEventListener("focus", refreshEarnings);
+    };
   }, [accountId]);
 
   async function copyProfileUrl() {
@@ -492,6 +504,9 @@ export function CreatorDashboard({ username }: { username: string }) {
                   <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
                     Earnings
                   </CardTitle>
+                  {earnings?.mockCheckoutEnabled && (
+                    <p className="text-xs text-neutral-500">Total includes simulated support. Test payments do not affect withdrawable balances.</p>
+                  )}
                 </CardHeader>
                 <CardContent className="px-5 pb-5 pt-4 sm:px-8 sm:pb-8 sm:pt-5">
                   {earningsUnavailable && (
@@ -568,11 +583,14 @@ export function CreatorDashboard({ username }: { username: string }) {
                     <Heart className="size-5" strokeWidth={1.7} />
                   </span>
                   <h2 className="mt-5 text-lg font-bold tracking-tight">
-                    No supporters yet
+                    {earnings?.supporters
+                      ? `${earnings.supporters} ${earnings.supporters === 1 ? "supporter" : "supporters"}`
+                      : "No supporters yet"}
                   </h2>
                   <p className="mt-2 max-w-sm text-sm leading-6 text-neutral-500">
-                    Your supporters will appear here when someone backs your work.
-                    Share your page to help them find you.
+                    {earnings?.supporters
+                      ? "Share your page to reach more supporters."
+                      : "Your supporters will appear here when someone backs your work."}
                   </p>
                   <Button
                     variant="outline"

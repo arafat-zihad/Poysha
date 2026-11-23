@@ -10,6 +10,7 @@ const authRoutes = require("./routes/auth.routes");
 const profileRoutes = require("./routes/profile.routes");
 const earningsRoutes = require("./routes/earnings.routes");
 const analyticsRoutes = require("./routes/analytics.routes");
+const mockPaymentRoutes = require("./routes/mock-payment.routes");
 const app = express();
 
 if (!process.env.JWT_SECRET) {
@@ -40,6 +41,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/creator/profile", profileRoutes);
 app.use("/api/creator/earnings", earningsRoutes);
 app.use("/api/creator/analytics", analyticsRoutes);
+app.use("/api/mock-payments", mockPaymentRoutes);
 
 app.get("/", (req, res) => {
   res.json({

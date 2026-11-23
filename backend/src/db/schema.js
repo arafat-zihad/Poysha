@@ -7,6 +7,8 @@ const {
   timestamp,
   check,
   uniqueIndex,
+  index,
+  uuid,
 } = require("drizzle-orm/pg-core");
 
 const { sql } = require("drizzle-orm");
@@ -127,8 +129,28 @@ const creatorEarnings = pgTable(
   ],
 );
 
+const mockPayments = pgTable(
+  "mock_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    creatorProfileId: bigint("creator_profile_id", { mode: "number" })
+      .notNull().references(() => creatorProfiles.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    supporterName: varchar("supporter_name", { length: 80 }),
+    message: varchar("message", { length: 300 }),
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [
+    index("mock_payments_creator_status_idx").on(table.creatorProfileId, table.status),
+    check("mock_payments_amount_check", sql`${table.amount} > 0`),
+    check("mock_payments_status_check", sql`${table.status} IN ('pending', 'completed', 'cancelled')`),
+  ],
+);
+
 module.exports = {
   users,
   creatorProfiles,
   creatorEarnings,
+  mockPayments,
 };

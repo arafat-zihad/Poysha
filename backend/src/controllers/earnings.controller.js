@@ -1,6 +1,7 @@
 const { eq, sql } = require("drizzle-orm");
 
 const { db } = require("../config/db");
+const { mockCheckoutEnabled, mockSupportCount, mockSupportAmount } = require("../config/mock-payments");
 const { creatorEarnings, creatorProfiles } = require("../db/schema");
 
 const getEarningsSummary = async (req, res) => {
@@ -10,19 +11,27 @@ const getEarningsSummary = async (req, res) => {
         pendingAmount: sql`COALESCE(SUM(CASE WHEN ${creatorEarnings.status} = 'pending' THEN ${creatorEarnings.amount} ELSE 0 END), 0)::text`,
         availableAmount: sql`COALESCE(SUM(CASE WHEN ${creatorEarnings.status} = 'available' THEN ${creatorEarnings.amount} ELSE 0 END), 0)::text`,
         paidAmount: sql`COALESCE(SUM(CASE WHEN ${creatorEarnings.status} = 'paid' THEN ${creatorEarnings.amount} ELSE 0 END), 0)::text`,
-        totalEarned: sql`COALESCE(SUM(${creatorEarnings.amount}), 0)::text`,
+        totalEarned: sql`(COALESCE(SUM(${creatorEarnings.amount}), 0) + ${mockSupportAmount})::text`,
+        supporters: sql`(COUNT(${creatorEarnings.id}) + ${mockSupportCount})::int`,
       })
-      .from(creatorEarnings)
-      .innerJoin(
-        creatorProfiles,
+      .from(creatorProfiles)
+      .leftJoin(
+        creatorEarnings,
         eq(creatorEarnings.creatorProfileId, creatorProfiles.id),
       )
-      .where(eq(creatorProfiles.userId, req.user.userId));
+      .where(eq(creatorProfiles.userId, req.user.userId))
+      .groupBy(creatorProfiles.id);
 
     return res.status(200).json({
       message: "Earnings summary retrieved successfully.",
       data: {
         currency: "BDT",
+        mockCheckoutEnabled,
+        pendingAmount: "0",
+        availableAmount: "0",
+        paidAmount: "0",
+        totalEarned: "0",
+        supporters: 0,
         ...summary,
       },
     });
