@@ -58,6 +58,14 @@ export type CreatorAccount = {
   bio: string | null;
 };
 
+export type PublicCreatorProfile = Omit<
+  Pick<CreatorAccount, "username" | "profilePhoto" | "bio">,
+  "username"
+> & {
+  username: string;
+  supporters: number;
+};
+
 export type EarningsSummary = {
   currency: string;
   pendingAmount: string;
@@ -95,6 +103,12 @@ export function loginCreator(input: { email: string; password: string }) {
 
 export function getCurrentCreator() {
   return request<CreatorAccount>("/api/auth/me");
+}
+
+export function getPublicCreatorProfile(username: string) {
+  return request<PublicCreatorProfile>(
+    `/api/creator/profile/${encodeURIComponent(username)}`,
+  );
 }
 
 export function getEarningsSummary() {

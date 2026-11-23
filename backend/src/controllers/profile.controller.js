@@ -1,6 +1,6 @@
-const { eq } = require("drizzle-orm");
+const { eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
-const { creatorProfiles } = require("../db/schema");
+const { creatorEarnings, creatorProfiles } = require("../db/schema");
 
 const updateProfile = async (req, res) => {
   try {
@@ -140,7 +140,50 @@ const getProfile = async (req, res) => {
   }
 };
 
+const getPublicProfile = async (req, res) => {
+  try {
+    const [profile] = await db
+      .select({
+        username: creatorProfiles.username,
+        bio: creatorProfiles.bio,
+        profilePhoto: creatorProfiles.profilePhoto,
+        supporters: sql`COUNT(${creatorEarnings.id})::int`,
+      })
+      .from(creatorProfiles)
+      .leftJoin(
+        creatorEarnings,
+        eq(creatorEarnings.creatorProfileId, creatorProfiles.id),
+      )
+      .where(sql`lower(${creatorProfiles.username}) = lower(${req.params.username})`)
+      .groupBy(
+        creatorProfiles.id,
+        creatorProfiles.username,
+        creatorProfiles.bio,
+        creatorProfiles.profilePhoto,
+      )
+      .limit(1);
+
+    if (!profile) {
+      return res.status(404).json({
+        message: "Creator page not found.",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Creator page retrieved successfully.",
+      data: profile,
+    });
+  } catch (error) {
+    console.error("Get public profile error:", error);
+
+    return res.status(500).json({
+      message: "Something went wrong while loading this creator page.",
+    });
+  }
+};
+
 module.exports = {
   updateProfile,
   getProfile,
+  getPublicProfile,
 };

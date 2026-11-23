@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { normalizeUsername } from "@/src/lib/validations";
+import { useSiteHost } from "@/src/lib/use-site-host";
 import {
   getCurrentCreator,
   loginCreator,
@@ -21,6 +22,7 @@ export function AuthPage({
   const router = useRouter();
   const register = mode === "register";
   const [username, setUsername] = useState(normalizeUsername(initialUsername));
+  const siteHost = useSiteHost();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -84,7 +86,7 @@ export function AuthPage({
             {register && <label>Full name<input name="fullName" required placeholder="Your name" /></label>}
             {register && (
               <>
-                <label>Username<div className="auth-url"><span>poysha.bd/</span><input name="username" required maxLength={30} pattern="[a-zA-Z0-9_]+" value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} aria-label="Username" /></div></label>
+                <label>Username<div className="auth-url"><span>{siteHost}/</span><input name="username" required maxLength={30} pattern="[a-zA-Z0-9_]+" value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} aria-label="Username" /></div></label>
               </>
             )}
             <label>Email<input name="email" type="email" required placeholder="you@example.com" /></label>

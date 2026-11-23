@@ -34,6 +34,7 @@ import {
   type CreatorAccount,
   type EarningsSummary,
 } from "@/src/lib/api";
+import { useSiteHost } from "@/src/lib/use-site-host";
 
 type DashboardSection = "home" | "analytics" | "settings";
 type IconType = typeof Home;
@@ -158,7 +159,8 @@ export function CreatorDashboard({ username }: { username: string }) {
   const [isCopied, setIsCopied] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const publicUrl = `poysha.bd/${username}`;
+  const siteHost = useSiteHost();
+  const publicUrl = `${siteHost}/${username}`;
 
   useEffect(() => {
     let isCurrent = true;
@@ -208,7 +210,9 @@ export function CreatorDashboard({ username }: { username: string }) {
 
   async function copyProfileUrl() {
     try {
-      await navigator.clipboard.writeText(`https://${publicUrl}`);
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/${encodeURIComponent(username)}`,
+      );
       setIsCopied(true);
       window.setTimeout(() => setIsCopied(false), 1800);
     } catch {
