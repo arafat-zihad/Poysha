@@ -154,7 +154,7 @@ export function PoyshaLanding() {
       <section className="feature-section">
         <div className="feature-heading">
           <div className="section-eyebrow">Your Page</div>
-          <h2>Everything you need.<br /><span>Nothing you don't.</span></h2>
+          <h2>Everything you need.<br /><span>Nothing you don&apos;t.</span></h2>
         </div>
         <div className="feature-grid">
           <article className="feature-card">

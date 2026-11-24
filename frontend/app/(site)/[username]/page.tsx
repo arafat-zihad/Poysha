@@ -22,7 +22,7 @@ export async function generateMetadata({
 async function CreatorPageContent({ params, searchParams }: CreatorPageProps) {
   const { username } = await params;
   const canonical = username.toLowerCase();
-  if (canonical !== username && /^[a-z0-9_]{1,30}$/.test(canonical) && canonical !== "login" && canonical !== "register") {
+  if (canonical !== username && /^[a-z0-9_]{1,30}$/.test(canonical)) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(await searchParams)) {
       if (value !== undefined) {

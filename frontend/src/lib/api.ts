@@ -7,64 +7,75 @@ type ApiResponse<T> = {
   data: T;
 };
 
-async function request<T>(
-  path: string,
-  init?: RequestInit,
-): Promise<ApiResponse<T>> {
-  let response: Response;
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (init?.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
 
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    return await fetch(`${API_URL}${path}`, {
       ...init,
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...init?.headers,
-      },
+      headers,
     });
-  } catch {
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
     throw new Error(
       "Could not connect to Poysha. Check your internet connection and try again.",
     );
   }
+}
 
+export async function request<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
+  const response = await fetchApi(path, init);
   let result: ApiResponse<T> & { message?: string };
   try {
     result = (await response.json()) as ApiResponse<T> & {
       message?: string;
     };
   } catch {
-    throw new Error(
+    throw new ApiError(
       response.ok
         ? "The server returned an invalid response."
         : `The API returned an unexpected response (${response.status}). Check that the Poysha backend is running.`,
+      response.status,
     );
   }
 
   if (!response.ok) {
-    throw new Error(result.message || "Something went wrong. Please try again.");
+    throw new ApiError(result.message || "Something went wrong. Please try again.", response.status);
   }
 
   return result;
 }
 
-export type CreatorAccount = {
+export type Account = {
   id: number;
   fullName: string;
   email: string;
-  role: string;
+  role: "creator" | "admin";
+  profileRevision?: string;
   username: string | null;
   profilePhoto: string | null;
   bio: string | null;
 };
 
 export type PublicCreatorProfile = Omit<
-  Pick<CreatorAccount, "username" | "fullName" | "profilePhoto" | "bio">,
+  Pick<Account, "username" | "fullName" | "profilePhoto" | "bio">,
   "username"
 > & {
   username: string;
   supporters: number;
   mockCheckoutEnabled: boolean;
+  checkoutPaused: boolean;
 };
 
 export type EarningsSummary = {
@@ -74,6 +85,8 @@ export type EarningsSummary = {
   paidAmount: string;
   totalEarned: string;
   supporters: number;
+  simulatedSupport: string;
+  simulatedSupporters: number;
   mockCheckoutEnabled: boolean;
 };
 
@@ -135,8 +148,8 @@ export function registerCreator(input: {
   password: string;
 }) {
   return request<{
-    user: Pick<CreatorAccount, "id" | "fullName" | "email" | "role">;
-    profile: Pick<CreatorAccount, "profilePhoto" | "bio"> & {
+    user: Pick<Account, "id" | "fullName" | "email" | "role">;
+    profile: Pick<Account, "profilePhoto" | "bio"> & {
       username: string;
     };
   }>("/api/auth/register", {
@@ -145,8 +158,8 @@ export function registerCreator(input: {
   });
 }
 
-export function loginCreator(input: { email: string; password: string }) {
-  return request<{ id: number; fullName: string; email: string; role: string }>(
+export function loginAccount(input: { email: string; password: string }) {
+  return request<Pick<Account, "id" | "fullName" | "email" | "role">>(
     "/api/auth/login",
     {
       method: "POST",
@@ -155,8 +168,8 @@ export function loginCreator(input: { email: string; password: string }) {
   );
 }
 
-export function getCurrentCreator() {
-  return request<CreatorAccount>("/api/auth/me");
+export function getCurrentAccount() {
+  return request<Account>("/api/auth/me", { cache: "no-store" });
 }
 
 export function getPublicCreatorProfile(username: string) {
@@ -175,10 +188,11 @@ export type CreatorProfileUpdate = {
   username: string;
   bio: string;
   profilePhoto: string | null;
+  profileRevision?: string;
 };
 
 export function updateCreatorProfile(input: CreatorProfileUpdate) {
-  return request<Pick<CreatorAccount, "fullName" | "bio" | "profilePhoto" | "username">>(
+  return request<Pick<Account, "fullName" | "bio" | "profilePhoto" | "username" | "profileRevision">>(
     "/api/creator/profile",
     {
       method: "PATCH",

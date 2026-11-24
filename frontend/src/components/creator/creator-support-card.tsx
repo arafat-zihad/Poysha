@@ -14,10 +14,11 @@ import { createMockCheckout } from "@/src/lib/api";
 const PRESET_AMOUNTS = [100, 300];
 const amountFormat = new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 });
 
-export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled }: {
+export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled, checkoutPaused }: {
   creatorName: string;
   username: string;
   mockCheckoutEnabled: boolean;
+  checkoutPaused: boolean;
 }) {
   const router = useRouter();
   const [preset, setPreset] = useState<number | null>(PRESET_AMOUNTS[0]);
@@ -32,7 +33,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled 
 
   async function submitSupport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mockCheckoutEnabled || !validAmount || !isAgreed || isSubmitting) return;
+    if (!mockCheckoutEnabled || checkoutPaused || !validAmount || !isAgreed || isSubmitting) return;
     const form = new FormData(event.currentTarget);
     setIsSubmitting(true);
     setNotice("");
@@ -150,7 +151,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled 
 
           <Button
             type="submit"
-            disabled={!mockCheckoutEnabled || !isAgreed || !validAmount || isSubmitting}
+            disabled={!mockCheckoutEnabled || checkoutPaused || !isAgreed || !validAmount || isSubmitting}
             className="mt-1 flex min-h-[58px] rounded-full border-4 border-[#101014] bg-[#101014] p-1 text-white hover:bg-[#101014]"
           >
             <span className="flex min-h-10 w-full flex-1 items-center justify-center gap-2 rounded-full bg-[#ffed9b] text-[13px] font-extrabold text-[#565347]">
@@ -169,7 +170,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled 
           )}
           <p className="m-0 flex items-center justify-center gap-2 text-[10px] text-[#a4a39c]">
             <LockKeyhole className="size-[13px]" aria-hidden="true" />
-            {mockCheckoutEnabled ? "Test checkout · No money is charged" : "Payments coming soon"}
+            {checkoutPaused ? "Support checkout is temporarily paused" : mockCheckoutEnabled ? "Test checkout · No money is charged" : "Payments coming soon"}
           </p>
           <span className="sr-only">Supporting {creatorName}</span>
         </CardContent>

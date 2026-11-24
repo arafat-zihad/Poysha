@@ -4,16 +4,18 @@ const { eq, sql } = require("drizzle-orm");
 
 const { db } = require("../config/db");
 const { reservedUsernames } = require("../config/reserved-usernames");
-const { users, creatorProfiles } = require("../db/schema");
+const { maintenanceMessage, readControls, registrationsMessage } = require("../services/platform-controls");
+const { users, creatorProfiles, accountActivity } = require("../db/schema");
+const { profileRevision } = require("../services/creator-profile");
 
 const setSessionCookie = (res, user) => {
   const token = jwt.sign(
     {
       userId: user.id,
-      role: user.role ?? "creator",
+      sessionVersion: user.sessionVersion,
     },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" },
+    { algorithm: "HS256", expiresIn: "7d" },
   );
 
   res.cookie("token", token, {
@@ -27,6 +29,9 @@ const setSessionCookie = (res, user) => {
 
 const register = async (req, res) => {
   try {
+    if (!req.platformControls.registrationsOpen) {
+      return res.status(503).json({ message: registrationsMessage });
+    }
     const { fullName, email, username, password } = req.body ?? {};
 
     if (
@@ -111,18 +116,24 @@ const register = async (req, res) => {
 
     // 5. Create user and creator profile in one transaction
     const result = await db.transaction(async (tx) => {
+      const controls = await readControls(tx, "share");
+      if (controls.maintenance || !controls.registrationsOpen) {
+        return { blocked: controls.maintenance ? maintenanceMessage : registrationsMessage };
+      }
       const [newUser] = await tx
         .insert(users)
         .values({
           fullName: normalizedName,
           email: normalizedEmail,
           passwordHash,
+          role: "creator",
         })
         .returning({
           id: users.id,
           fullName: users.fullName,
           email: users.email,
           role: users.role,
+          sessionVersion: users.sessionVersion,
         });
 
       const [newProfile] = await tx
@@ -137,45 +148,41 @@ const register = async (req, res) => {
           bio: creatorProfiles.bio,
         });
 
+      await tx.insert(accountActivity).values({ userId: newUser.id, action: "account.created" });
       return { user: newUser, profile: newProfile };
     });
 
-    setSessionCookie(res, result.user);
+    if (result.blocked) return res.status(503).json({ message: result.blocked });
+    const { sessionVersion, ...user } = result.user;
+    setSessionCookie(res, { ...user, sessionVersion });
 
     // 6. Send successful response
     return res.status(201).json({
       message: "Creator account created successfully.",
-      data: result,
+      data: { user, profile: result.profile },
     });
   } catch (error) {
-    console.error("Registration error:", error);
+    const dbError = error.cause ?? error;
 
     // Handle duplicate values caused by simultaneous requests
-    if (error.code === "23505") {
-      if (error.constraint === "users_email_unique") {
+    if (dbError.code === "23505") {
+      if (dbError.constraint === "users_email_unique") {
         return res.status(409).json({
           message: "An account with this email already exists.",
         });
       }
 
-      if (error.constraint === "creator_username_unique") {
+      if (dbError.constraint === "creator_username_unique") {
         return res.status(409).json({
           message: "This username is already taken.",
         });
       }
     }
 
-    if (error.code === "28P01") {
+    console.error("Registration error:", dbError.code ?? error.name);
+    if (dbError.code === "28P01" || dbError.code === "3D000") {
       return res.status(503).json({
-        message:
-          "Database authentication failed. Check DB_USER and DB_PASSWORD in backend/.env.",
-      });
-    }
-
-    if (error.code === "3D000") {
-      return res.status(503).json({
-        message:
-          "The configured PostgreSQL database does not exist. Check DB_NAME in backend/.env.",
+        message: "Account registration is temporarily unavailable.",
       });
     }
 
@@ -211,37 +218,50 @@ const login = async (req, res) => {
       .where(sql`lower(${users.email}) = ${normalizedEmail}`)
       .limit(1);
 
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    if (!user || Buffer.byteLength(password, "utf8") > 72 || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({
         message: "Invalid email or password.",
       });
     }
+    if (user.status !== "active") {
+      return res.status(403).json({ message: "This account is suspended." });
+    }
+    if (user.role === "admin") {
+      return res.status(403).json({ message: "Use the owner sign-in page at /admin." });
+    }
 
-    setSessionCookie(res, user);
+    const account = await db.transaction(async (tx) => {
+      const [current] = await tx.select({
+        id: users.id, fullName: users.fullName, email: users.email, role: users.role,
+        status: users.status, sessionVersion: users.sessionVersion,
+      }).from(users).where(eq(users.id, user.id)).for("update");
+      if (current?.status !== "active" || current.role !== "creator" ||
+          current.sessionVersion !== user.sessionVersion) return null;
+      await tx.insert(accountActivity).values({
+        userId: current.id, action: "account.signed_in", createdAt: sql`clock_timestamp()`,
+      });
+      return current;
+    });
+    if (!account) {
+      return res.status(401).json({ message: "Account access changed. Please sign in again." });
+    }
+    setSessionCookie(res, account);
 
     return res.status(200).json({
       message: "Login successful.",
       data: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
+        id: account.id,
+        fullName: account.fullName,
+        email: account.email,
+        role: account.role,
       },
     });
   } catch (error) {
-    console.error("Login error:", error);
-
-    if (error.code === "28P01") {
+    const dbError = error.cause ?? error;
+    console.error("Login error:", dbError.code ?? error.name);
+    if (dbError.code === "28P01" || dbError.code === "3D000") {
       return res.status(503).json({
-        message:
-          "Database authentication failed. Check DB_USER and DB_PASSWORD in backend/.env.",
-      });
-    }
-
-    if (error.code === "3D000") {
-      return res.status(503).json({
-        message:
-          "The configured PostgreSQL database does not exist. Check DB_NAME in backend/.env.",
+        message: "Login is temporarily unavailable.",
       });
     }
 
@@ -276,7 +296,7 @@ const getMe = async (req, res) => {
 
     return res.status(200).json({
       message: "User information retrieved successfully.",
-      data: result,
+      data: { ...result, ...(result.username && { profileRevision: profileRevision(result) }) },
     });
   } catch (error) {
     console.error("Get current user error:", error);

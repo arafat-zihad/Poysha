@@ -29,6 +29,55 @@
       "when": 1795454375050,
       "tag": "0003_mock_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795529058538,
+      "tag": "0004_admin_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795530889497,
+      "tag": "0005_owner_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795534877406,
+      "tag": "0006_platform_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795536096640,
+      "tag": "0007_creator_activity_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795536508631,
+      "tag": "0008_support_payment_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795545856492,
+      "tag": "0009_withdrawals",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795549602820,
+      "tag": "0010_net_creator_credits",
+      "breakpoints": true
     }
   ]
 }

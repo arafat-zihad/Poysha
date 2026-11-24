@@ -10,7 +10,7 @@
 
 The API listens on port `5001` by default. `FRONTEND_URL` must be the frontend's HTTP or HTTPS origin; the API uses it for credentialed CORS.
 
-The frontend defaults to `http://localhost:5000` for API requests. For another API host, set `NEXT_PUBLIC_API_URL` in the frontend's `.env.local` file.
+The frontend defaults to `http://localhost:5001` for API requests. For another API host, set `NEXT_PUBLIC_API_URL` in the frontend's `.env.local` file.
 
 ## Creator endpoints
 
@@ -19,11 +19,58 @@ The frontend defaults to `http://localhost:5000` for API requests. For another A
 - `POST /api/auth/logout` — clear the session cookie.
 - `GET /api/auth/me` — get the authenticated account and creator profile.
 - `GET /api/creator/profile` — get the authenticated creator's profile.
-- `PATCH /api/creator/profile` — update the authenticated creator's username, bio, or profile-photo URL.
+- `PATCH /api/creator/profile` — update the authenticated creator's full name, username, bio, or profile photo.
 - `GET /api/creator/earnings` — get the authenticated creator's earnings summary in BDT.
 - `GET /api/creator/analytics` — get Chokh pageviews and traffic breakdowns for the signed-in creator's public profile.
 
 Earnings are stored as ledger records in `creator_earnings` with `pending`, `available`, or `paid` status. This API exposes a read-only summary; records should be created or updated only by trusted server-side payment or revenue-processing code, not by creator clients.
+
+## Account and data boundaries
+
+- `users.id` identifies an account. `creator_profiles.id` identifies its creator profile and is the ID referenced by earnings and checkouts. A username is a public URL segment and can change.
+- Protected requests resolve the current account and role from PostgreSQL. The session cookie identifies the account.
+- `admin`, `login`, and `register` are reserved by both the API and database. If a legacy database already has one of these usernames, reassign it with the creator before applying migration `0004`.
+- PostgreSQL blocks deletion of a creator profile with earnings records. Simulated checkouts live in `mock_payments` and use separate status and timestamp fields. Older checkouts have an estimated creation time based on their original expiry. Settlement or cancellation times are recorded for new transitions.
+
+## Owner console
+
+Apply migrations with `npm run migrate` from `backend`. Set `ADMIN_TOTP_KEY` in the backend environment to 32 random bytes encoded as base64url. Keep this value stable and private. It decrypts the authenticator enrollment stored in PostgreSQL. This command generates a new key for a fresh installation.
+
+```bash
+node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url") + "\n")'
+```
+
+From a private terminal in `backend`, run `npm run admin:provision -- owner@example.com` with an email that is separate from your creator account. Enter a dedicated password and add the displayed setup key to your authenticator app as a time-based account. Open `/admin` on the frontend and sign in with the six-digit code. The console allows one 30-minute owner session at a time; sign-out revokes it.
+
+The owner console provides site-wide and per-creator Chokh traffic, creator search, recent financial records, and suspension history. Creator activity starts recording from this release. Suspension takes the public profile offline and blocks creator sign-in, protected creator actions, and mock checkout creation or completion while active. Restore access from the same creator detail screen. Suspensions and restorations require a reason and are logged.
+
+## Payment ledger and reconciliation
+
+Open **Admin → Finance → Payment ledger** to inspect BDT payment intents, confirmed support, and reconciliation findings. Pending payments are flagged after 30 minutes. A payment can still be confirmed later once the provider verifies capture. Use the reference filter to find a confirmed reference or one recorded in a finding. The ledger starts empty and keeps historic recorded earnings and test payments in their existing reports.
+
+The future gateway adapter should use `src/services/support-payments.js` from trusted server code:
+
+1. Persist a checkout intent with `createPaymentIntent` before sending the supporter to the gateway. Reuse the same intent UUID as the merchant order ID on retries. Use the returned immutable payment terms to initiate the provider request.
+2. Authenticate provider notifications and validate capture against the merchant account, order ID, amount, and currency on the server. Pass only independently verified captured-payment details to `recordVerifiedCapture`.
+3. Treat an exact replay as already recorded. Send review results to Finance for investigation. Eligible captures create one pending creator earnings entry in the same PostgreSQL transaction. Bank settlement, payouts, and refunds are separate integration work.
+
+No gateway or public confirmation endpoint is configured. Simulated support stays in `mock_payments` and appears separately from recorded earnings on the creator dashboard.
+
+## System health and recovery
+
+Open **Admin → System health** to see the latest API, PostgreSQL, and Chokh reporting checks and prior failure times. The backend samples every 30 seconds while it is running. Chokh is checked with the configured site and read-only reporting credentials. Detailed health and recovery reports require owner sign-in. The public `GET /api/health/live` endpoint reports API reachability only.
+
+Run these commands from `backend` on the Poysha host with PostgreSQL's native tools on `PATH`:
+
+```bash
+npm run backup:create
+npm run backup:verify
+npm run backup:verify -- <backup-id>
+```
+
+The backup records row counts from the same PostgreSQL snapshot as the archive. Verification checks its SHA-256 digest, restores it to a temporary PostgreSQL cluster with a private Unix socket, compares counts for accounts, payments, audit logs and other core tables, then removes the temporary cluster. Both commands record their outcomes in the owner console.
+
+The default storage location is `~/.poysha/operations`. Set `POYSHA_OPERATIONS_DIR` to change it and use the same private directory for the backend and recovery commands. The directory and archives contain sensitive account and payment data and are restricted to the service account. These commands create local logical backups. They leave scheduling, off-host storage and retention to the deployment. Keep the service's credentials and keys in their own backup location. [PostgreSQL backup and restore documentation](https://www.postgresql.org/docs/current/backup.html)
 
 ## Chokh analytics
 

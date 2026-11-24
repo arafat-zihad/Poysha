@@ -117,7 +117,8 @@ export function CreatorPage({ username }: { username: string }) {
           <CreatorActivity profile={profile} />
         </div>
         <aside>
-          <CreatorSupportCard creatorName={profile.fullName} username={profile.username} mockCheckoutEnabled={profile.mockCheckoutEnabled} />
+          <CreatorSupportCard creatorName={profile.fullName} username={profile.username}
+            mockCheckoutEnabled={profile.mockCheckoutEnabled} checkoutPaused={profile.checkoutPaused} />
         </aside>
       </div>
       <footer className="relative mx-auto mt-8 flex min-h-24 w-full max-w-[1196px] items-center justify-between gap-4 border-t border-[#e9e8e3] text-xs text-neutral-500">

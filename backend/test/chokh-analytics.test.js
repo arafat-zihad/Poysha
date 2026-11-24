@@ -118,3 +118,19 @@ test("keeps an empty report distinct from provider failure", async (t) => {
   assert.deepEqual(report.pages, []);
   assert.equal(report.partial, false);
 });
+
+test("keeps separate cached traffic windows for the same creator", async (t) => {
+  const spans = [];
+  mockChokh(t, (endpoint, params) => {
+    if (endpoint === "timeseries") {
+      spans.push(Number(params.get("from")));
+      return { points: [{ start: today, ...metric(1) }] };
+    }
+    return endpoint === "aggregate" ? metric(1) : { rows: [] };
+  });
+  const profile = { id: 5, username: "creator", usernameAssignedAt: new Date("2026-01-01T00:00:00Z") };
+  const [week, month, quarter] = await Promise.all([7, 30, 90].map((days) => readCreatorAnalytics(profile, days)));
+  assert.deepEqual([week.series.length, month.series.length, quarter.series.length], [7, 30, 90]);
+  assert.deepEqual(spans, [6, 29, 89].map((days) => today - days * 86_400_000));
+  assert.equal(await readCreatorAnalytics(profile, 30), month);
+});

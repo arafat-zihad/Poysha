@@ -1,4 +1,4 @@
-// Static frontend routes take precedence over the public creator page.
-const reservedUsernames = new Set(["login", "register"]);
+// Application routes share their top-level namespace with public creator pages.
+const reservedUsernames = new Set(["admin", "login", "register"]);
 
 module.exports = { reservedUsernames };

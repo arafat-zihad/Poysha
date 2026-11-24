@@ -7,8 +7,8 @@ import { useState } from "react";
 import { normalizeUsername } from "@/src/lib/validations";
 import { useSiteHost } from "@/src/lib/use-site-host";
 import {
-  getCurrentCreator,
-  loginCreator,
+  getCurrentAccount,
+  loginAccount,
   registerCreator,
 } from "@/src/lib/api";
 
@@ -55,8 +55,8 @@ export function AuthPage({
         });
         router.push(`/dashboard/${result.data.profile.username}`);
       } else {
-        await loginCreator({ email, password });
-        const result = await getCurrentCreator();
+        await loginAccount({ email, password });
+        const result = await getCurrentAccount();
         if (!result.data.username) {
           throw new Error("This account does not have a creator profile.");
         }

@@ -9,8 +9,12 @@ const { pool } = require("./config/db");
 const authRoutes = require("./routes/auth.routes");
 const profileRoutes = require("./routes/profile.routes");
 const earningsRoutes = require("./routes/earnings.routes");
+const withdrawalRoutes = require("./routes/withdrawal.routes");
 const analyticsRoutes = require("./routes/analytics.routes");
 const mockPaymentRoutes = require("./routes/mock-payment.routes");
+const adminRoutes = require("./routes/admin.routes");
+const { loadPlatformControls, requirePlatformAvailable } = require("./services/platform-controls");
+const { startHealthMonitor } = require("./services/system-health");
 const app = express();
 
 if (!process.env.JWT_SECRET) {
@@ -37,11 +41,21 @@ app.use(
 
 app.use(express.json());
 app.use(cookieParser());
-app.use("/api/auth", authRoutes);
-app.use("/api/creator/profile", profileRoutes);
-app.use("/api/creator/earnings", earningsRoutes);
-app.use("/api/creator/analytics", analyticsRoutes);
-app.use("/api/mock-payments", mockPaymentRoutes);
+app.get("/api/health/live", (_req, res) => {
+  res.set("Cache-Control", "no-store").json({ data: { alive: true } });
+});
+app.get("/api/platform/status", loadPlatformControls, (req, res) => {
+  const { maintenance } = req.platformControls;
+  res.json({ data: { maintenance } });
+});
+const platformGate = [loadPlatformControls, requirePlatformAvailable];
+app.use("/api/auth", platformGate, authRoutes);
+app.use("/api/creator/profile", platformGate, profileRoutes);
+app.use("/api/creator/earnings", platformGate, earningsRoutes);
+app.use("/api/creator/withdrawals", platformGate, withdrawalRoutes);
+app.use("/api/creator/analytics", platformGate, analyticsRoutes);
+app.use("/api/mock-payments", platformGate, mockPaymentRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/", (req, res) => {
   res.json({
@@ -76,5 +90,7 @@ app.get("/db-test", async (req, res) => {
 const PORT = process.env.PORT || 5001;
 
 const server = app.listen(PORT, () => {
+  const stopHealthMonitor = startHealthMonitor();
+  server.once("close", stopHealthMonitor);
   console.log(`Server running on http://localhost:${PORT}`);
 });

@@ -3,9 +3,9 @@ const { and, eq, gt, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { mockCheckoutEnabled } = require("../config/mock-payments");
 const { creatorProfiles, mockPayments, users } = require("../db/schema");
+const { checkoutMessage, maintenanceMessage, readControls } = require("../services/platform-controls");
 
 const router = express.Router();
-const checkoutLifetime = 30 * 60 * 1000;
 
 router.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -16,6 +16,9 @@ router.use((req, res, next) => {
 });
 
 router.post("/", async (req, res) => {
+  if (req.platformControls.checkoutPolicy !== "open") {
+    return res.status(503).json({ message: checkoutMessage });
+  }
   const { username, amount, supporterName = "", message = "", agreed } = req.body ?? {};
   if (typeof username !== "string" || !/^[a-z0-9_]{1,30}$/i.test(username) ||
       typeof amount !== "string" || !/^\d{1,10}(?:\.\d{1,2})?$/.test(amount) ||
@@ -24,19 +27,28 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ message: "Enter a valid support amount and accept the terms to continue." });
   }
 
-  const [creator] = await db.select({ id: creatorProfiles.id })
-    .from(creatorProfiles)
-    .where(sql`lower(${creatorProfiles.username}) = lower(${username})`)
-    .limit(1);
-  if (!creator) return res.status(404).json({ message: "Creator page not found." });
-
-  const [payment] = await db.insert(mockPayments).values({
-    creatorProfileId: creator.id,
-    amount,
-    supporterName: supporterName.trim() || null,
-    message: message.trim() || null,
-    expiresAt: new Date(Date.now() + checkoutLifetime),
-  }).returning({ id: mockPayments.id });
+  const payment = await db.transaction(async (tx) => {
+    const settings = await readControls(tx, "share");
+    if (settings.maintenance || settings.checkoutPolicy !== "open") {
+      return { blocked: settings.maintenance ? maintenanceMessage : checkoutMessage };
+    }
+    const [creator] = await tx.select({ id: creatorProfiles.id, status: users.status })
+      .from(creatorProfiles)
+      .innerJoin(users, eq(creatorProfiles.userId, users.id))
+      .where(sql`lower(${creatorProfiles.username}) = lower(${username})`)
+      .for("update", { of: users });
+    if (creator?.status !== "active") return null;
+    const [created] = await tx.insert(mockPayments).values({
+      creatorProfileId: creator.id,
+      amount,
+      supporterName: supporterName.trim() || null,
+      message: message.trim() || null,
+      expiresAt: sql`now() + interval '30 minutes'`,
+    }).returning({ id: mockPayments.id });
+    return created;
+  });
+  if (!payment) return res.status(404).json({ message: "Creator page not found." });
+  if (payment.blocked) return res.status(503).json({ message: payment.blocked });
   return res.status(201).json({ message: "Test checkout created.", data: payment });
 });
 
@@ -73,13 +85,32 @@ router.post("/:id", async (req, res) => {
     return res.status(400).json({ message: "Choose to simulate payment or cancel." });
   }
   // Only the first valid transition wins. Completed rows are the source for simulated earnings.
-  await db.update(mockPayments)
-    .set({ status: action === "pay" ? "completed" : "cancelled" })
-    .where(and(
-      eq(mockPayments.id, req.params.id),
-      eq(mockPayments.status, "pending"),
-      gt(mockPayments.expiresAt, sql`clock_timestamp()`),
-    ));
+  const permitted = await db.transaction(async (tx) => {
+    const settings = await readControls(tx, "share");
+    if (settings.maintenance) return maintenanceMessage;
+    if (action === "pay") {
+      const [account] = await tx.select({ status: users.status, paymentStatus: mockPayments.status })
+        .from(mockPayments)
+        .innerJoin(creatorProfiles, eq(mockPayments.creatorProfileId, creatorProfiles.id))
+        .innerJoin(users, eq(creatorProfiles.userId, users.id))
+        .where(eq(mockPayments.id, req.params.id)).for("update", { of: users });
+      if (account?.status === "suspended" && account.paymentStatus === "pending") return false;
+      if (settings.checkoutPolicy === "paused" && account?.paymentStatus === "pending") return checkoutMessage;
+    }
+    await tx.update(mockPayments)
+      .set({
+        status: action === "pay" ? "completed" : "cancelled",
+        resolvedAt: sql`clock_timestamp()`,
+      })
+      .where(and(
+        eq(mockPayments.id, req.params.id),
+        eq(mockPayments.status, "pending"),
+        gt(mockPayments.expiresAt, sql`clock_timestamp()`),
+      ));
+    return true;
+  });
+  if (!permitted) return res.status(403).json({ message: "This creator is unable to receive support." });
+  if (typeof permitted === "string") return res.status(503).json({ message: permitted });
   return showCheckout(req, res);
 });
 

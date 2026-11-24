@@ -72,33 +72,34 @@ function deviceViews(report, total) {
   return [...report.rows, { key: "(unknown)", views: total - viewsWithDevice }];
 }
 
-async function loadReport({ origin, siteId, token, username, assignedAt, today, now }) {
-  const from = today - 6 * DAY;
-  const priorFrom = from - 7 * DAY;
-  const filters = JSON.stringify([{ dim: "page", op: "is", value: `/${username}` }]);
+async function requestReport({ origin, siteId, token }, name, params) {
+  const url = new URL(`/api/sites/${encodeURIComponent(siteId)}/stats/${name}`, origin);
+  url.search = new URLSearchParams({ metrics: "pageviews", ...params });
 
-  async function report(name, rangeStart, rangeEnd, extra = {}) {
-    const url = new URL(`/api/sites/${encodeURIComponent(siteId)}/stats/${name}`, origin);
-    url.search = new URLSearchParams({
-      from: Math.max(rangeStart, assignedAt),
-      to: rangeEnd,
-      filters,
-      metrics: "pageviews",
-      ...extra,
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`Chokh returned HTTP ${response.status}`);
+
+  const body = await response.json();
+  if (body.success !== true || body.meta?.timezone !== TIMEZONE || !body.data) {
+    throw new Error("Unexpected Chokh report or site timezone");
+  }
+  return body.data;
+}
+
+async function loadReport({ origin, siteId, token, username, assignedAt, today, now, days }) {
+  const from = today - (days - 1) * DAY;
+  const priorFrom = from - days * DAY;
+  const filters = username ? JSON.stringify([{ dim: "page", op: "is", value: `/${username}` }]) : undefined;
+
+  function report(name, rangeStart, rangeEnd, extra = {}) {
+    return requestReport({ origin, siteId, token }, name, {
+      from: Math.max(rangeStart, assignedAt), to: rangeEnd, ...extra,
+      ...(filters && { filters }),
     });
-
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      redirect: "error",
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new Error(`Chokh returned HTTP ${response.status}`);
-
-    const body = await response.json();
-    if (body.success !== true || body.meta?.timezone !== TIMEZONE || !body.data) {
-      throw new Error("Unexpected Chokh report or site timezone");
-    }
-    return body.data;
   }
 
   async function aggregate(start, end) {
@@ -117,7 +118,7 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
       ? []
       : readPoints(await report("timeseries", from, now, { interval: "day" }));
     const viewsByDay = new Map(points.map(({ start, views }) => [start, views]));
-    return Array.from({ length: 7 }, (_, index) => {
+    return Array.from({ length: days }, (_, index) => {
       const start = from + index * DAY;
       return { start, views: viewsByDay.get(start) ?? 0 };
     });
@@ -134,6 +135,7 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
     referrers: breakdown("referrer"),
     systems: breakdown("os"),
     devices: breakdown("device"),
+    ...(!username && { pages: breakdown("page") }),
   };
   const keys = Object.keys(requests);
   const results = await Promise.allSettled(Object.values(requests));
@@ -153,7 +155,8 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
     todayViews: values.today,
     change: values.total === null ? null : totalChange,
     series: values.series,
-    pages: values.total === null ? null : values.total === 0 ? [] : [
+    pages: !username ? values.pages?.rows.slice(0, 5).map((row) => ({ ...row, change: null })) ?? null
+      : values.total === null ? null : values.total === 0 ? [] : [
       { key: `/${username}`, views: values.total, change: totalChange },
     ],
     countries: values.countries?.rows.slice(0, 5).map((row) => ({
@@ -167,7 +170,7 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
   };
 }
 
-async function readCreatorAnalytics(profile) {
+function chokhConnection() {
   const origin = process.env.NEXT_PUBLIC_CHOKH_URL?.trim();
   const siteId = process.env.NEXT_PUBLIC_CHOKH_SITE_ID?.trim();
   const token = process.env.CHOKH_API_KEY?.trim();
@@ -176,24 +179,37 @@ async function readCreatorAnalytics(profile) {
   if (protocol !== "https:" && (protocol !== "http:" || process.env.NODE_ENV === "production")) {
     return null;
   }
+  return { origin, siteId, token };
+}
 
+async function checkChokhReporting() {
+  const connection = chokhConnection();
+  if (!connection) return "unconfigured";
+  const to = Date.now();
+  const data = await requestReport(connection, "aggregate", { from: to - 60 * 60 * 1000, to });
+  count(data.metrics.pageviews);
+  return "healthy";
+}
+
+async function readCreatorAnalytics(profile, days = 7) {
+  const connection = chokhConnection();
+  if (!connection) return null;
   const now = Date.now();
   const today = Math.floor((now + DHAKA_OFFSET) / DAY) * DAY - DHAKA_OFFSET;
   // Chokh accepts integer milliseconds. Round past the assignment instant.
-  const assignedAt = profile.usernameAssignedAt.getTime() + 1;
-  const key = JSON.stringify([profile.id, profile.username, assignedAt, today]);
+  const assignedAt = profile ? profile.usernameAssignedAt.getTime() + 1 : 0;
+  const key = JSON.stringify([profile?.id, profile?.username, assignedAt, today, days]);
   const cached = cache.get(key);
   if (cached && cached.until > now) return cached.data;
   if (inFlight.has(key)) return inFlight.get(key);
 
   const pending = loadReport({
-    origin,
-    siteId,
-    token,
-    username: profile.username.toLowerCase(),
+    ...connection,
+    username: profile?.username.toLowerCase(),
     assignedAt,
     today,
     now,
+    days,
   }).then((data) => {
     if (data && !data.partial) {
       if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
@@ -206,4 +222,8 @@ async function readCreatorAnalytics(profile) {
   return pending;
 }
 
-module.exports = { readCreatorAnalytics };
+function readSiteAnalytics(days) {
+  return readCreatorAnalytics(null, days);
+}
+
+module.exports = { readCreatorAnalytics, readSiteAnalytics, checkChokhReporting };

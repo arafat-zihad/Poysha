@@ -1,118 +1,46 @@
-const { eq, sql } = require("drizzle-orm");
+const { and, eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { mockCheckoutEnabled, mockSupportCount } = require("../config/mock-payments");
-const { reservedUsernames } = require("../config/reserved-usernames");
-const { creatorEarnings, creatorProfiles, users } = require("../db/schema");
+const { accountActivity, creatorEarnings, creatorProfiles, users } = require("../db/schema");
+const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorProfile } = require("../services/creator-profile");
 
 const updateProfile = async (req, res) => {
   try {
-    const { username, bio, profilePhoto, fullName } = req.body ?? {};
+    const { values, error, status } = parseProfileUpdate(req.body);
+    if (error) return res.status(status ?? 400).json({ message: error });
     const userId = req.user.userId;
-
-    if (fullName !== undefined &&
-      (typeof fullName !== "string" || !fullName.trim() || fullName.trim().length > 100)) {
-      return res.status(400).json({ message: "Full name must be between 1 and 100 characters." });
-    }
-
-    // Validate username
-    if (username !== undefined) {
-      if (
-        typeof username !== "string" ||
-        !/^[a-zA-Z0-9_]{1,30}$/.test(username.trim())
-      ) {
-        return res.status(400).json({
-          message:
-            "Username must contain only letters, numbers, and underscores (maximum 30 characters).",
-        });
-      }
-    }
-
-    // Validate bio
-    if (bio !== undefined && bio !== null) {
-      if (typeof bio !== "string" || bio.length > 300) {
-        return res.status(400).json({
-          message: "Bio must be 300 characters or fewer.",
-        });
-      }
-    }
-
-    // Validate profile photo URL
-    if (profilePhoto !== undefined && profilePhoto !== null) {
-      if (typeof profilePhoto !== "string") {
-        return res.status(400).json({
-          message: "Invalid profile photo URL.",
-        });
-      }
-
-      if (profilePhoto.startsWith("data:")) {
-        const encoded = profilePhoto.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/)?.[1];
-        const jpeg = encoded && encoded.length <= 80_000 && encoded.length % 4 === 0
-          ? Buffer.from(encoded, "base64")
-          : null;
-        if (!jpeg || jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 ||
-            jpeg[2] !== 0xff || jpeg.readUInt16BE(jpeg.length - 2) !== 0xffd9) {
-          return res.status(400).json({ message: "Invalid or oversized profile photo." });
-        }
-      } else {
-        try {
-          const url = new URL(profilePhoto);
-          if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid protocol");
-        } catch {
-          return res.status(400).json({ message: "Please provide a valid profile photo URL." });
-        }
-      }
-    }
-
-    // Build update object using only supplied fields
-    const updates = {};
-
-    if (username !== undefined) {
-      updates.username = username.trim().toLowerCase();
-      if (reservedUsernames.has(updates.username)) {
-        return res.status(409).json({ message: "This username is reserved by Poysha." });
-      }
-      updates.usernameAssignedAt = sql`CASE
-        WHEN lower(${creatorProfiles.username}) = ${updates.username}
-          THEN ${creatorProfiles.usernameAssignedAt}
-        ELSE clock_timestamp()
-      END`;
-    }
-
-    if (bio !== undefined) {
-      updates.bio = bio?.trim() || null;
-    }
-
-    if (profilePhoto !== undefined) {
-      updates.profilePhoto = profilePhoto;
-    }
-
-    if (Object.keys(updates).length === 0 && fullName === undefined) {
-      return res.status(400).json({
-        message: "Provide at least one profile field to update.",
-      });
-    }
-
-    updates.updatedAt = new Date();
-
     const updatedProfile = await db.transaction(async (tx) => {
-      const [profile] = await tx
-        .update(creatorProfiles)
-        .set(updates)
-        .where(eq(creatorProfiles.userId, userId))
-        .returning({
-          username: creatorProfiles.username,
-          bio: creatorProfiles.bio,
-          profilePhoto: creatorProfiles.profilePhoto,
-          updatedAt: creatorProfiles.updatedAt,
+      const account = await readEditableCreator(tx, userId, { lock: true });
+      if (!account) return;
+      if (account.status === "suspended") return "suspended";
+      if (account.sessionVersion !== req.user.sessionVersion) return "session_ended";
+      if (req.body?.profileRevision !== undefined && req.body.profileRevision !== profileRevision(account)) {
+        return "conflict";
+      }
+      const { row, changed, renamed, updatedAt } = await writeCreatorProfile(tx, userId, account, values);
+      if (changed.length) {
+        await tx.insert(accountActivity).values({
+          userId,
+          action: renamed ? "profile.username_changed" : "profile.updated",
+          createdAt: sql`clock_timestamp()`,
         });
-      if (!profile || fullName === undefined) return profile;
-
-      const [user] = await tx.update(users)
-        .set({ fullName: fullName.trim(), updatedAt: updates.updatedAt })
-        .where(eq(users.id, userId))
-        .returning({ fullName: users.fullName });
-      return { ...profile, ...user };
+      }
+      const { username, bio, profilePhoto, fullName } = row;
+      return {
+        username, bio, profilePhoto, updatedAt, profileRevision: profileRevision(row),
+        ...(values.fullName !== undefined && { fullName }),
+      };
     });
+
+    if (updatedProfile === "suspended") {
+      return res.status(403).json({ message: "This account is suspended." });
+    }
+    if (updatedProfile === "session_ended") {
+      return res.status(401).json({ message: "Your session has ended. Please log in again." });
+    }
+    if (updatedProfile === "conflict") {
+      return res.status(412).json({ message: "This profile changed while you were editing. Reload it before saving." });
+    }
 
     if (!updatedProfile) {
       return res.status(404).json({
@@ -186,7 +114,10 @@ const getPublicProfile = async (req, res) => {
         creatorEarnings,
         eq(creatorEarnings.creatorProfileId, creatorProfiles.id),
       )
-      .where(sql`lower(${creatorProfiles.username}) = lower(${req.params.username})`)
+      .where(and(
+        sql`lower(${creatorProfiles.username}) = lower(${req.params.username})`,
+        eq(users.status, "active"),
+      ))
       .groupBy(
         creatorProfiles.id,
         creatorProfiles.username,
@@ -204,7 +135,7 @@ const getPublicProfile = async (req, res) => {
 
     return res.status(200).json({
       message: "Creator page retrieved successfully.",
-      data: { ...profile, mockCheckoutEnabled },
+      data: { ...profile, mockCheckoutEnabled, checkoutPaused: req.platformControls.checkoutPolicy !== "open" },
     });
   } catch (error) {
     console.error("Get public profile error:", error);

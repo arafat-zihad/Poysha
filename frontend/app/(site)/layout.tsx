@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@chokh/next";
-import "./globals.css";
+import "../globals.css";
 
 export const metadata: Metadata = {
   title: "Poysha - Start earning from creativity",

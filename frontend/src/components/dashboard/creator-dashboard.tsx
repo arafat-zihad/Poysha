@@ -1,5 +1,7 @@
 "use client";
 
+// @refresh reset
+
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +17,7 @@ import {
   LoaderCircle,
   LogOut,
   Settings,
+  Wallet,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,19 +29,21 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
-  getCurrentCreator,
+  ApiError,
+  getCurrentAccount,
   getEarningsSummary,
   logoutCreator,
   updateCreatorProfile,
-  type CreatorAccount,
+  type Account,
   type CreatorProfileUpdate,
   type EarningsSummary,
 } from "@/src/lib/api";
 import { CreatorProfileSettings } from "./creator-profile-settings";
 import { CreatorAnalytics } from "./creator-analytics";
+import { CreatorWithdrawalsPanel } from "./creator-withdrawals";
 import { useSiteHost } from "@/src/lib/use-site-host";
 
-type DashboardSection = "home" | "analytics" | "settings";
+type DashboardSection = "home" | "analytics" | "withdrawals" | "settings";
 type IconType = typeof Home;
 
 const navigation: {
@@ -48,6 +53,7 @@ const navigation: {
 }[] = [
   { id: "home", label: "Home", icon: Home },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "withdrawals", label: "Withdraw", icon: Wallet },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
@@ -71,7 +77,7 @@ function ProfileAvatar({
   profile,
   className = "",
 }: {
-  profile: CreatorAccount;
+  profile: Account;
   className?: string;
 }) {
   const initials = profile.fullName
@@ -154,7 +160,7 @@ function SectionHeading({
 export function CreatorDashboard({ username }: { username: string }) {
   const router = useRouter();
   const [section, setSection] = useState<DashboardSection>("home");
-  const [profile, setProfile] = useState<CreatorAccount | null>(null);
+  const [profile, setProfile] = useState<Account | null>(null);
   const [earnings, setEarnings] = useState<EarningsSummary | null>(null);
   const [earningsUnavailable, setEarningsUnavailable] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -169,7 +175,7 @@ export function CreatorDashboard({ username }: { username: string }) {
   useEffect(() => {
     let isCurrent = true;
 
-    getCurrentCreator()
+    getCurrentAccount()
       .then((accountResult) => {
         if (!isCurrent) return;
 
@@ -192,10 +198,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             ? loadError.message
             : "Could not load your dashboard.";
 
-        if (
-          message.includes("Authentication required") ||
-          message.includes("Invalid or expired")
-        ) {
+        if (loadError instanceof ApiError && loadError.status === 401) {
           router.replace("/login");
           return;
         }
@@ -211,9 +214,9 @@ export function CreatorDashboard({ username }: { username: string }) {
     };
   }, [router, username]);
 
-  const accountId = profile?.id;
+  const earningsAccountId = section === "home" ? profile?.id : undefined;
   useEffect(() => {
-    if (!accountId) return;
+    if (!earningsAccountId) return;
     let currentRequest: AbortController;
 
     function refreshEarnings() {
@@ -237,7 +240,7 @@ export function CreatorDashboard({ username }: { username: string }) {
       currentRequest.abort();
       window.removeEventListener("focus", refreshEarnings);
     };
-  }, [accountId]);
+  }, [earningsAccountId]);
 
   async function copyProfileUrl() {
     try {
@@ -259,7 +262,7 @@ export function CreatorDashboard({ username }: { username: string }) {
     setNotice("");
 
     try {
-      const result = await updateCreatorProfile(changes);
+      const result = await updateCreatorProfile({ ...changes, profileRevision: profile.profileRevision });
       if (result.data.username && result.data.username !== username) {
         router.replace(`/dashboard/${encodeURIComponent(result.data.username)}`);
       }
@@ -324,12 +327,7 @@ export function CreatorDashboard({ username }: { username: string }) {
     );
   }
 
-  const title =
-    section === "home"
-      ? "Home"
-      : section === "analytics"
-        ? "Analytics"
-        : "Settings";
+  const title = navigation.find(({ id }) => id === section)?.label ?? "Home";
 
   return (
     <main className="min-h-screen bg-[#f7f7f8] text-neutral-950">
@@ -504,9 +502,6 @@ export function CreatorDashboard({ username }: { username: string }) {
                   <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
                     Earnings
                   </CardTitle>
-                  {earnings?.mockCheckoutEnabled && (
-                    <p className="text-xs text-neutral-500">Total includes simulated support. Test payments do not affect withdrawable balances.</p>
-                  )}
                 </CardHeader>
                 <CardContent className="px-5 pb-5 pt-4 sm:px-8 sm:pb-8 sm:pt-5">
                   {earningsUnavailable && (
@@ -520,16 +515,21 @@ export function CreatorDashboard({ username }: { username: string }) {
                       BDT
                     </span>
                   </div>
-                  <p className="flex flex-wrap items-baseline gap-x-1.5 break-all text-5xl font-bold leading-none tracking-tight tabular-nums sm:text-[54px]">
-                    <span className="text-3xl text-neutral-400 sm:text-4xl">৳</span>
-                    <span>
-                      {formatAmount(earnings?.totalEarned, "BDT").replace(
-                        /^(?:BDT|৳)\s*/,
-                        "",
-                      )}
-                    </span>
-                  </p>
-
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                    <p className="flex flex-wrap items-baseline gap-x-1.5 break-all text-5xl font-bold leading-none tracking-tight tabular-nums sm:text-[54px]">
+                      <span className="sr-only">Available earnings</span>
+                      <span className="text-3xl text-neutral-400 sm:text-4xl">৳</span>
+                      <span>
+                        {formatAmount(earnings?.availableAmount, "BDT").replace(
+                          /^(?:BDT|৳)\s*/,
+                          "",
+                        )}
+                      </span>
+                    </p>
+                    <p className="text-xs text-neutral-500 sm:text-sm">
+                      Total earnings <span className="ml-1 font-semibold tabular-nums text-neutral-700">{formatAmount(earnings?.totalEarned)}</span>
+                    </p>
+                  </div>
                   <div className="mt-6 grid gap-3 rounded-2xl border border-neutral-200 bg-neutral-100/75 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ffdf00] text-lg font-black text-neutral-950">
@@ -552,27 +552,6 @@ export function CreatorDashboard({ username }: { username: string }) {
                       Edit profile
                       <ChevronRight />
                     </Button>
-                  </div>
-
-                  <div className="mt-5 grid grid-cols-3 divide-x divide-neutral-200 rounded-xl border border-neutral-200 sm:max-w-lg">
-                    <div className="min-w-0 px-2.5 py-2 sm:px-4">
-                      <p className="text-xs text-neutral-500">Available</p>
-                      <p className="mt-1 break-all text-sm font-semibold tabular-nums sm:text-base">
-                        {formatAmount(earnings?.availableAmount)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 px-2.5 py-2 sm:px-4">
-                      <p className="text-xs text-neutral-500">Pending</p>
-                      <p className="mt-1 break-all text-sm font-semibold tabular-nums sm:text-base">
-                        {formatAmount(earnings?.pendingAmount)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 px-2.5 py-2 sm:px-4">
-                      <p className="text-xs text-neutral-500">Paid</p>
-                      <p className="mt-1 break-all text-sm font-semibold tabular-nums sm:text-base">
-                        {formatAmount(earnings?.paidAmount)}
-                      </p>
-                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -606,6 +585,7 @@ export function CreatorDashboard({ username }: { username: string }) {
           )}
 
           {section === "analytics" && <CreatorAnalytics key={profile.username} />}
+          {section === "withdrawals" && <CreatorWithdrawalsPanel back={() => setSection("home")} />}
 
           {section === "settings" && (
             <div>
@@ -615,7 +595,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                 description="Update what supporters see on your creator page."
               />
               <CreatorProfileSettings
-                key={profile.id}
+                key={profile.profileRevision ?? profile.id}
                 profile={profile}
                 publicUrl={publicUrl}
                 isCopied={isCopied}

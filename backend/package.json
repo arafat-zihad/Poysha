@@ -4,9 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "admin:provision": "node scripts/provision-admin.js",
+    "backup:create": "node scripts/database-recovery.js backup",
+    "backup:verify": "node scripts/database-recovery.js restore",
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
     "push": "drizzle-kit push"
