@@ -134,3 +134,28 @@ test("keeps separate cached traffic windows for the same creator", async (t) => 
   assert.deepEqual(spans, [6, 29, 89].map((days) => today - days * 86_400_000));
   assert.equal(await readCreatorAnalytics(profile, 30), month);
 });
+
+test("reports tagged links only for the requested creator and current username ownership", async (t) => {
+  const assigned = new Date(start + 3_600_000);
+  mockChokh(t, (endpoint, params) => {
+    assert.deepEqual(JSON.parse(params.get("filters")), [{ dim: "page", op: "is", value: "/share_creator" }]);
+    const from = Number(params.get("from"));
+    assert.ok(from === assigned.getTime() + 1 || (endpoint === "aggregate" && from === today));
+    if (endpoint === "aggregate") return metric(9);
+    if (endpoint === "timeseries") return { points: [] };
+    if (params.get("dim") === "utm_source") return { rows: [row("(unknown)", 6), row("youtube", 3)] };
+    if (params.get("dim") === "utm_campaign") return { rows: [row("november_video", 3)] };
+    return { rows: [] };
+  });
+  const profile = { id: 6, username: "share_creator", usernameAssignedAt: assigned };
+  const [standard, dashboard] = await Promise.all([
+    readCreatorAnalytics(profile), readCreatorAnalytics(profile, 7, { sharePerformance: true }),
+  ]);
+
+  assert.equal(standard.sharePerformance, undefined);
+  assert.deepEqual(dashboard.sharePerformance, {
+    sources: [{ key: "youtube", views: 3 }],
+    campaigns: [{ key: "november_video", views: 3 }],
+  });
+  assert.equal(dashboard.partial, false);
+});

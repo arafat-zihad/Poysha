@@ -584,7 +584,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             </div>
           )}
 
-          {section === "analytics" && <CreatorAnalytics key={profile.username} />}
+          {section === "analytics" && <CreatorAnalytics key={profile.username} username={profile.username ?? username} />}
           {section === "withdrawals" && <CreatorWithdrawalsPanel back={() => setSection("home")} />}
 
           {section === "settings" && (

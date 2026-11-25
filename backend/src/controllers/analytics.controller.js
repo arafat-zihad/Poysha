@@ -1,8 +1,39 @@
-const { eq } = require("drizzle-orm");
+const { eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
+const { mockCheckoutEnabled } = require("../config/mock-payments");
 const { reservedUsernames } = require("../config/reserved-usernames");
 const { creatorProfiles } = require("../db/schema");
 const { readCreatorAnalytics } = require("../services/chokh-analytics");
+
+async function readSupportActivity(profileId) {
+  const { rows: [activity] } = await db.execute(sql`
+    WITH bounds AS (
+      SELECT ((date_trunc('day', statement_timestamp() AT TIME ZONE 'Asia/Dhaka')
+               - interval '6 days') AT TIME ZONE 'Asia/Dhaka') AS start_at,
+             statement_timestamp() AS end_at
+    ), checkouts AS (
+      SELECT created_at, confirmed_at AS completed_at, false AS mock
+      FROM support_payments
+      WHERE creator_profile_id = ${profileId}
+      ${mockCheckoutEnabled ? sql`
+        UNION ALL
+        SELECT created_at, CASE WHEN status = 'completed' THEN resolved_at END, true
+        FROM mock_payments
+        WHERE creator_profile_id = ${profileId}
+      ` : sql.empty()}
+    ), activity AS (
+      SELECT created_at BETWEEN start_at AND end_at AS started,
+             completed_at BETWEEN start_at AND end_at AS completed,
+             mock
+      FROM checkouts, bounds
+    )
+    SELECT (COUNT(*) FILTER (WHERE started))::int AS "checkoutsStarted",
+           (COUNT(*) FILTER (WHERE completed))::int AS "paymentsCompleted",
+           COALESCE(bool_or(mock AND (started OR completed)), false) AS "includesMockPayments"
+    FROM activity
+  `);
+  return activity;
+}
 
 async function getCreatorAnalytics(req, res) {
   res.set("Cache-Control", "private, no-store");
@@ -30,12 +61,18 @@ async function getCreatorAnalytics(req, res) {
       return res.status(503).json({ message: "Creator analytics is not configured yet. Contact Poysha support." });
     }
 
-    const data = await readCreatorAnalytics(profile);
+    const [data, supportActivity] = await Promise.all([
+      readCreatorAnalytics(profile, 7, { sharePerformance: true }),
+      readSupportActivity(profile.id).catch((error) => {
+        console.warn("Support activity unavailable:", error.cause?.code ?? error.code ?? error.name);
+        return null;
+      }),
+    ]);
     if (!data) {
       return res.status(503).json({ message: "Creator analytics is temporarily unavailable." });
     }
 
-    return res.json({ message: "Creator analytics retrieved successfully.", data });
+    return res.json({ message: "Creator analytics retrieved successfully.", data: { ...data, supportActivity } });
   } catch (error) {
     const databaseCode = error.cause?.code ?? error.code;
     console.error("Get creator analytics failed:", databaseCode ?? error.name);

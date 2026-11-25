@@ -137,8 +137,13 @@ export type CreatorAnalytics = {
   partial: boolean;
 };
 
+export type CreatorDashboardAnalytics = CreatorAnalytics & {
+  sharePerformance: { sources: AnalyticsRow[] | null; campaigns: AnalyticsRow[] | null };
+  supportActivity: { checkoutsStarted: number; paymentsCompleted: number; includesMockPayments: boolean } | null;
+};
+
 export function getCreatorAnalytics(signal: AbortSignal) {
-  return request<CreatorAnalytics>("/api/creator/analytics", { signal });
+  return request<CreatorDashboardAnalytics>("/api/creator/analytics", { signal });
 }
 
 export function registerCreator(input: {

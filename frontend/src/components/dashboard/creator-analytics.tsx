@@ -1,14 +1,15 @@
 "use client";
 
-import { TrendingDown, TrendingUp } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link2, TrendingDown, TrendingUp } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   getCreatorAnalytics,
   type AnalyticsComparison,
   type AnalyticsRow,
-  type CreatorAnalytics as AnalyticsData,
+  type CreatorDashboardAnalytics as AnalyticsData,
 } from "@/src/lib/api";
 
 const numberFormat = new Intl.NumberFormat("en-BD");
@@ -34,10 +35,15 @@ function Empty({ unavailable, children }: { unavailable?: boolean; children: Rea
   );
 }
 
-function ReportHeading({ title, description }: { title: string; description: string }) {
+function ReportHeading({ title, description, actions }: { title: string; description: string; actions?: ReactNode }) {
   return (
     <header className="border-b border-slate-100 px-5 py-5">
-      <h2 className="text-base font-bold tracking-tight">{title}</h2>
+      {actions ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 className="text-base font-bold tracking-tight">{title}</h2>
+          {actions}
+        </div>
+      ) : <h2 className="text-base font-bold tracking-tight">{title}</h2>}
       <p className="mt-1 text-sm text-slate-600">{description}</p>
     </header>
   );
@@ -212,10 +218,11 @@ function ComparisonCard({ title, description, column, rows, empty = "No data yet
   );
 }
 
-function BreakdownBars({ rows, percentage = false, empty = "No data yet." }: {
+function BreakdownBars({ rows, percentage = false, empty = "No data yet.", formatLabel }: {
   rows: AnalyticsRow[] | null | undefined;
   percentage?: boolean;
   empty?: string;
+  formatLabel?: (key: string) => string;
 }) {
   if (rows === undefined) return <div className="px-5 py-4"><Skeleton className="h-6 w-full" /></div>;
   if (!rows?.length) return <Empty unavailable={rows === null}>{empty}</Empty>;
@@ -224,7 +231,7 @@ function BreakdownBars({ rows, percentage = false, empty = "No data yet." }: {
   return (
     <ul className="w-full space-y-1 py-1.5">
       {rows.map(({ key, views }) => {
-        const label = key === "(unknown)" || !key ? "Unknown" : key;
+        const label = key === "(unknown)" || !key ? "Unknown" : formatLabel?.(key) ?? key;
         const share = views / scale;
         return (
           <li key={key} className="relative isolate flex min-h-11 items-center justify-between gap-3 px-5 py-2 text-sm">
@@ -239,12 +246,116 @@ function BreakdownBars({ rows, percentage = false, empty = "No data yet." }: {
   );
 }
 
+function SupportActivity({ data }: { data: AnalyticsData | undefined }) {
+  const activity = data?.supportActivity;
+  const counts = [data?.totalViews, activity?.checkoutsStarted ?? null, activity?.paymentsCompleted ?? null];
+
+  return (
+    <Card className={cardStyle}>
+      <ReportHeading title="Support activity" description={activity?.includesMockPayments
+        ? "Last 7 days, including mock checkout activity."
+        : "Views and checkout activity in the last 7 days."} />
+      <div className="overflow-x-auto">
+        <table aria-label="Support activity" className="w-full min-w-[245px] text-sm">
+          <thead className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th scope="col" className="px-5 py-3 text-left">Profile views</th>
+              <th scope="col" className="py-3 text-right">Checkouts started</th>
+              <th scope="col" className="px-5 py-3 text-right">Payments completed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              {counts.map((value, index) => (
+                <td key={index} className={`py-3 font-semibold tabular-nums ${index === 0 ? "px-5" : index === 1 ? "text-right" : "px-5 text-right"}`}>
+                  {!data ? <Skeleton className={`h-5 w-8 ${index ? "ml-auto" : ""}`} />
+                    : value == null ? <span aria-label="Unavailable">—</span> : numberFormat.format(value)}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+const sharePlatforms = new Map([["facebook", "Facebook"], ["youtube", "YouTube"], ["instagram", "Instagram"]]);
+const reportSelectStyle = "h-6 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700";
+
+function SharePerformance({ report, username }: { report: AnalyticsData["sharePerformance"] | undefined; username: string }) {
+  const [group, setGroup] = useState<"sources" | "campaigns">("sources");
+  const [copyStatus, setCopyStatus] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogTitle = useId();
+  const platformField = useId();
+  const rows = report === undefined ? undefined : report[group];
+
+  async function copyLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const link = new URL(`/${encodeURIComponent(username)}`, window.location.origin);
+    link.searchParams.set("utm_source", String(fields.get("platform")));
+    link.searchParams.set("utm_medium", "social");
+    const campaign = String(fields.get("campaign")).trim();
+    if (campaign) link.searchParams.set("utm_campaign", campaign);
+    try {
+      await navigator.clipboard.writeText(link.href);
+      setCopyStatus("Tracking link copied.");
+    } catch {
+      setCopyStatus(link.href);
+    }
+  }
+
+  return (
+    <Card className={cardStyle}>
+      <ReportHeading title="Share performance" description="Views from tracked links in the last 7 days." actions={
+        <div className="flex items-center gap-1">
+          <select aria-label="Group tracked link views" className={reportSelectStyle} value={group}
+            onChange={(event) => setGroup(event.target.value === "campaigns" ? "campaigns" : "sources")}>
+            <option value="sources">Platform</option>
+            <option value="campaigns">Campaign</option>
+          </select>
+          <Button type="button" size="icon-xs" variant="ghost" aria-label="Copy a tracking link" title="Copy a tracking link"
+            onClick={() => { setCopyStatus(""); dialog.current?.showModal(); }}>
+            <Link2 aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      } />
+      <div className="h-14 overflow-y-auto" tabIndex={rows && rows.length > 1 ? 0 : undefined} aria-label="Tracked link views" role="region">
+        <BreakdownBars rows={rows} formatLabel={group === "sources" ? (key) => sharePlatforms.get(key) ?? key : undefined}
+          empty="Share a tracking link to see views here." />
+      </div>
+      <dialog ref={dialog} aria-labelledby={dialogTitle}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/30">
+        <h3 id={dialogTitle} className="text-base font-bold tracking-tight">Copy a tracking link</h3>
+        <form onSubmit={copyLink} className="mt-4 grid gap-3 text-sm">
+          <div className="grid gap-1">
+            <label htmlFor={platformField}>Platform</label>
+            <select id={platformField} name="platform" className={reportSelectStyle}>
+              {Array.from(sharePlatforms, ([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          <label className="grid gap-1">Campaign name (optional)
+            <Input name="campaign" maxLength={60} />
+          </label>
+          {copyStatus && <p role="status" className="break-all text-slate-600">{copyStatus}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Close</Button>
+            <Button type="submit">Copy link</Button>
+          </div>
+        </form>
+      </dialog>
+    </Card>
+  );
+}
+
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; data: AnalyticsData };
 
-export function CreatorAnalytics() {
+export function CreatorAnalytics({ username }: { username: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -313,7 +424,7 @@ export function CreatorAnalytics() {
             </Card>
           </div>
           <div className="grid gap-4 @min-[580px]:grid-cols-2">
-            <ComparisonCard title="Top pages" description="Pages ranked by views in the last 7 days." column="Page" rows={data?.pages} />
+            <SupportActivity data={data} />
             <ComparisonCard
               title="Top countries"
               description="Views by country in the last 7 days."
@@ -321,10 +432,7 @@ export function CreatorAnalytics() {
               rows={data?.countries}
               empty={data?.totalViews ? "No country data for these views. Local visits have no public IP address." : undefined}
             />
-            <Card className={cardStyle}>
-              <ReportHeading title="Top referrers" description="External sites sending the most views." />
-              <BreakdownBars rows={data?.referrers} empty="No referrer data yet." />
-            </Card>
+            <SharePerformance report={data?.sharePerformance} username={username} />
             <Card className={cardStyle}>
               <ReportHeading title="Operating systems" description="Views by visitor operating system." />
               <BreakdownBars rows={data?.systems} />

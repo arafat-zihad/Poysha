@@ -90,7 +90,7 @@ async function requestReport({ origin, siteId, token }, name, params) {
   return body.data;
 }
 
-async function loadReport({ origin, siteId, token, username, assignedAt, today, now, days }) {
+async function loadReport({ origin, siteId, token, username, assignedAt, today, now, days, sharePerformance }) {
   const from = today - (days - 1) * DAY;
   const priorFrom = from - days * DAY;
   const filters = username ? JSON.stringify([{ dim: "page", op: "is", value: `/${username}` }]) : undefined;
@@ -136,6 +136,10 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
     systems: breakdown("os"),
     devices: breakdown("device"),
     ...(!username && { pages: breakdown("page") }),
+    ...(sharePerformance && {
+      shareSources: breakdown("utm_source"),
+      shareCampaigns: breakdown("utm_campaign"),
+    }),
   };
   const keys = Object.keys(requests);
   const results = await Promise.allSettled(Object.values(requests));
@@ -166,6 +170,12 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
     referrers: referrerDomains(values.referrers, values.total),
     systems: values.systems?.rows.slice(0, 5) ?? null,
     devices: deviceViews(values.devices, values.total),
+    ...(sharePerformance && {
+      sharePerformance: {
+        sources: values.shareSources?.rows.filter(({ key }) => key && key !== "(unknown)").slice(0, 5) ?? null,
+        campaigns: values.shareCampaigns?.rows.filter(({ key }) => key && key !== "(unknown)").slice(0, 5) ?? null,
+      },
+    }),
     partial: failed.length > 0,
   };
 }
@@ -191,14 +201,14 @@ async function checkChokhReporting() {
   return "healthy";
 }
 
-async function readCreatorAnalytics(profile, days = 7) {
+async function readCreatorAnalytics(profile, days = 7, { sharePerformance = false } = {}) {
   const connection = chokhConnection();
   if (!connection) return null;
   const now = Date.now();
   const today = Math.floor((now + DHAKA_OFFSET) / DAY) * DAY - DHAKA_OFFSET;
   // Chokh accepts integer milliseconds. Round past the assignment instant.
   const assignedAt = profile ? profile.usernameAssignedAt.getTime() + 1 : 0;
-  const key = JSON.stringify([profile?.id, profile?.username, assignedAt, today, days]);
+  const key = JSON.stringify([profile?.id, profile?.username, assignedAt, today, days, sharePerformance]);
   const cached = cache.get(key);
   if (cached && cached.until > now) return cached.data;
   if (inFlight.has(key)) return inFlight.get(key);
@@ -210,6 +220,7 @@ async function readCreatorAnalytics(profile, days = 7) {
     today,
     now,
     days,
+    sharePerformance,
   }).then((data) => {
     if (data && !data.partial) {
       if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
