@@ -90,6 +90,22 @@ export type EarningsSummary = {
   mockCheckoutEnabled: boolean;
 };
 
+export type CreatorSupportersPage = {
+  rows: {
+    id: string;
+    name: string | null;
+    comment: string | null;
+    amount: string;
+    completedAt: string | null;
+  }[];
+  hasNext: boolean;
+  offset: number;
+};
+
+export function getCreatorSupporters(page: number, signal: AbortSignal) {
+  return request<CreatorSupportersPage>(`/api/creator/earnings/supporters?page=${page}`, { signal, cache: "no-store" });
+}
+
 export type MockCheckout = {
   amount: string;
   status: "pending" | "completed" | "cancelled" | "expired";

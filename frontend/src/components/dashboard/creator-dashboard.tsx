@@ -10,9 +10,7 @@ import {
   BarChart3,
   Check,
   ChevronRight,
-  Copy,
   ExternalLink,
-  Heart,
   Home,
   LoaderCircle,
   LogOut,
@@ -40,6 +38,7 @@ import {
 } from "@/src/lib/api";
 import { CreatorProfileSettings } from "./creator-profile-settings";
 import { CreatorAnalytics } from "./creator-analytics";
+import { CreatorSupporters } from "./creator-supporters";
 import { CreatorWithdrawalsPanel } from "./creator-withdrawals";
 import { useSiteHost } from "@/src/lib/use-site-host";
 
@@ -556,31 +555,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                 </CardContent>
               </Card>
 
-              <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
-                <CardContent className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center sm:min-h-[300px]">
-                  <span className="grid size-16 place-items-center rounded-full bg-neutral-100 text-neutral-400">
-                    <Heart className="size-5" strokeWidth={1.7} />
-                  </span>
-                  <h2 className="mt-5 text-lg font-bold tracking-tight">
-                    {earnings?.supporters
-                      ? `${earnings.supporters} ${earnings.supporters === 1 ? "supporter" : "supporters"}`
-                      : "No supporters yet"}
-                  </h2>
-                  <p className="mt-2 max-w-sm text-sm leading-6 text-neutral-500">
-                    {earnings?.supporters
-                      ? "Share your page to reach more supporters."
-                      : "Your supporters will appear here when someone backs your work."}
-                  </p>
-                  <Button
-                    variant="outline"
-                    className="mt-4 gap-2 rounded-full border-neutral-200 px-4"
-                    onClick={() => void copyProfileUrl()}
-                  >
-                    {isCopied ? <Check /> : <Copy />}
-                    {isCopied ? "Page link copied" : "Copy page link"}
-                  </Button>
-                </CardContent>
-              </Card>
+              <CreatorSupporters key={profile.id} isCopied={isCopied} onCopy={copyProfileUrl} />
             </div>
           )}
 
