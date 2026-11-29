@@ -79,7 +79,7 @@ export function AuthPage({
         <Link href="/" className="brand"><Image className="brand-mark" src="/poysha-logo.png" alt="" width={34} height={34} /><span>Poysha</span></Link>
       </div>
       <section className="auth-card-wrap">
-        <div className="auth-card">
+        <div className="auth-card landing-metal-rim">
           <h1>{register ? "Create your Page" : "Welcome back"}</h1>
           <p>{register ? "Start receiving support from your audience." : "Log in to manage your Poysha Page."}</p>
           <form onSubmit={submit}>
@@ -93,7 +93,7 @@ export function AuthPage({
             <label>Password<div className="password-field"><input name="password" type={showPassword ? "text" : "password"} required minLength={8} placeholder="••••••••" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button></div></label>
             {register && <label>Confirm password<div className="password-field"><input name="confirmPassword" type={showPassword ? "text" : "password"} required minLength={8} placeholder="••••••••" /></div></label>}
             {error && <div className="auth-error">{error}</div>}
-            <button className="auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Please wait..." : register ? "Create account" : "Log in"}</button>
+            <button className="auth-submit landing-metal-rim" type="submit" disabled={isSubmitting}>{isSubmitting ? "Please wait..." : register ? "Create account" : "Log in"}</button>
           </form>
           <div className="auth-switch">{register ? "Already have an account?" : "New to Poysha?"} <Link href={register ? "/login" : "/register"}>{register ? "Log in" : "Sign up"}</Link></div>
         </div>
