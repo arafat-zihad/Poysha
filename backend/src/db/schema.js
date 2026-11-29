@@ -80,6 +80,7 @@ const creatorProfiles = pgTable(
     profilePhoto: text("profile_photo"),
 
     bio: varchar("bio", { length: 300 }),
+    about: varchar("about", { length: 2000 }),
 
     createdAt: timestamp("created_at", {
       withTimezone: true,

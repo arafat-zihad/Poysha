@@ -3,17 +3,17 @@ const { and, eq, sql } = require("drizzle-orm");
 const { reservedUsernames } = require("../config/reserved-usernames");
 const { creatorProfiles, users } = require("../db/schema");
 
-const fields = ["fullName", "username", "bio", "profilePhoto"];
+const fields = ["fullName", "username", "bio", "about", "profilePhoto"];
 const editableFields = {
   fullName: users.fullName, username: creatorProfiles.username, bio: creatorProfiles.bio,
-  profilePhoto: creatorProfiles.profilePhoto, email: users.email,
+  about: creatorProfiles.about, profilePhoto: creatorProfiles.profilePhoto, email: users.email,
 };
 const ownerProfileActions = [
   "creator.profile_updated", "creator.username_changed", "creator.email_changed",
 ];
 
 function parseProfileUpdate(body, { allowEmail = false } = {}) {
-  const { fullName, username, bio, profilePhoto, email } = body ?? {};
+  const { fullName, username, bio, about, profilePhoto, email } = body ?? {};
   if (fullName !== undefined && (typeof fullName !== "string" || !fullName.trim() || fullName.trim().length > 100)) {
     return { error: "Full name must be between 1 and 100 characters." };
   }
@@ -25,6 +25,9 @@ function parseProfileUpdate(body, { allowEmail = false } = {}) {
   }
   if (bio !== undefined && bio !== null && (typeof bio !== "string" || bio.length > 300)) {
     return { error: "Bio must be 300 characters or fewer." };
+  }
+  if (about !== undefined && about !== null && (typeof about !== "string" || about.length > 2000)) {
+    return { error: "About must be 2000 characters or fewer." };
   }
   if (profilePhoto !== undefined && profilePhoto !== null) {
     if (typeof profilePhoto !== "string") return { error: "Invalid profile photo URL." };
@@ -53,6 +56,7 @@ function parseProfileUpdate(body, { allowEmail = false } = {}) {
   if (fullName !== undefined) values.fullName = fullName.trim();
   if (username !== undefined) values.username = username.trim().toLowerCase();
   if (bio !== undefined) values.bio = bio?.trim() || null;
+  if (about !== undefined) values.about = about?.trim() || null;
   if (profilePhoto !== undefined) values.profilePhoto = profilePhoto;
   if (allowEmail && email !== undefined) values.email = email.trim().toLowerCase();
   return Object.keys(values).length ? { values } : { error: "Provide at least one profile field to update." };
@@ -77,7 +81,7 @@ async function writeCreatorProfile(tx, id, current, values) {
   const changed = Object.keys(values).filter((field) => values[field] !== current[field]);
   const updatedAt = changed.length ? new Date() : current.updatedAt;
   const profileValues = {};
-  for (const field of ["username", "bio", "profilePhoto"]) {
+  for (const field of ["username", "bio", "about", "profilePhoto"]) {
     if (changed.includes(field)) profileValues[field] = values[field];
   }
   const renamed = changed.includes("username") && current.username.toLowerCase() !== values.username;

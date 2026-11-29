@@ -66,10 +66,11 @@ export type Account = {
   username: string | null;
   profilePhoto: string | null;
   bio: string | null;
+  about: string | null;
 };
 
 export type PublicCreatorProfile = Omit<
-  Pick<Account, "username" | "fullName" | "profilePhoto" | "bio">,
+  Pick<Account, "username" | "fullName" | "profilePhoto" | "bio" | "about">,
   "username"
 > & {
   username: string;
@@ -170,7 +171,7 @@ export function registerCreator(input: {
 }) {
   return request<{
     user: Pick<Account, "id" | "fullName" | "email" | "role">;
-    profile: Pick<Account, "profilePhoto" | "bio"> & {
+    profile: Pick<Account, "profilePhoto" | "bio" | "about"> & {
       username: string;
     };
   }>("/api/auth/register", {
@@ -208,12 +209,13 @@ export type CreatorProfileUpdate = {
   fullName: string;
   username: string;
   bio: string;
+  about: string;
   profilePhoto: string | null;
   profileRevision?: string;
 };
 
 export function updateCreatorProfile(input: CreatorProfileUpdate) {
-  return request<Pick<Account, "fullName" | "bio" | "profilePhoto" | "username" | "profileRevision">>(
+  return request<Pick<Account, "fullName" | "bio" | "about" | "profilePhoto" | "username" | "profileRevision">>(
     "/api/creator/profile",
     {
       method: "PATCH",

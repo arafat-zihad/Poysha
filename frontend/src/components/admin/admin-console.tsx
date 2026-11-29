@@ -769,6 +769,7 @@ function ManagedProfileForm({ id, profile, reload, saved }: {
   const [username, setUsername] = useState(profile.username);
   const [email, setEmail] = useState(profile.email);
   const [bio, setBio] = useState(profile.bio ?? "");
+  const [about, setAbout] = useState(profile.about ?? "");
   const [photo, setPhoto] = useState(profile.profilePhoto);
   const [reason, setReason] = useState("");
   const [preparing, setPreparing] = useState(false);
@@ -779,7 +780,7 @@ function ManagedProfileForm({ id, profile, reload, saved }: {
   const uploaded = photo?.startsWith("data:image/jpeg;base64,") ?? false;
   const fields = {
     fullName: fullName.trim(), username, email: email.trim().toLowerCase(),
-    bio: bio.trim() || null, profilePhoto: photo?.trim() || null,
+    bio: bio.trim() || null, about: about.trim() || null, profilePhoto: photo?.trim() || null,
   };
   const changes = Object.fromEntries(Object.entries(fields).filter(([key, value]) =>
     value !== profile[key as keyof typeof fields]));
@@ -833,8 +834,14 @@ function ManagedProfileForm({ id, profile, reload, saved }: {
         </p>}
         <div className="grid gap-2">
           <Label htmlFor="managed-bio">Bio</Label>
-          <Textarea id="managed-bio" maxLength={300} rows={4} value={bio} onChange={(event) => setBio(event.target.value)} />
-          <p className="text-right text-xs text-[var(--admin-muted)]">{bio.length} / 300</p>
+          <Textarea id="managed-bio" maxLength={300} rows={2} aria-describedby="managed-bio-count" value={bio} onChange={(event) => setBio(event.target.value)} />
+          <p id="managed-bio-count" className="text-right text-xs text-[var(--admin-muted)]">{bio.length} / 300</p>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="managed-about">About</Label>
+          <Textarea id="managed-about" maxLength={2000} rows={5} value={about} aria-describedby="managed-about-count"
+            onChange={(event) => setAbout(event.target.value)} />
+          <p id="managed-about-count" className="text-right text-xs text-[var(--admin-muted)]">{about.length} / 2000</p>
         </div>
         <div className="grid gap-3 rounded-xl border border-[#eeeae0] bg-[#faf9f5] p-3.5">
           <div className="flex flex-wrap items-center gap-3">

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, LockKeyhole } from "lucide-react";
+import { ChevronDown, Heart, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -52,11 +52,11 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
   }
 
   return (
-    <Card className="rounded-[26px] border-[#e8e7e2] bg-white p-5 shadow-[0_2px_3px_rgb(22_22_22/2%),0_16px_38px_rgb(22_22_16/5%)] ring-[#e8e7e2] sm:rounded-[30px] sm:p-[30px]">
+    <Card className="rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm ring-0 sm:p-6">
       <form className="grid gap-3.5" onSubmit={submitSupport}>
-        <CardHeader className="px-0 pb-2">
-          <h2 className="text-[21px] font-bold tracking-[-.4px] text-neutral-950">
-            Support <span className="break-words underline decoration-[#ffdd00] decoration-[2px] underline-offset-[7px]">{creatorName.trim().split(/\s+/)[0]}</span>
+        <CardHeader className="px-0">
+          <h2 id="creator-support-heading" className="[overflow-wrap:anywhere] text-xl font-extrabold tracking-tight text-neutral-950 sm:text-[22px]">
+            Support {creatorName.trim().split(/\s+/)[0]}
           </h2>
         </CardHeader>
 
@@ -96,39 +96,35 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
           </div>
 
           <div
-            className="my-2 grid min-h-[116px] place-content-center justify-items-center gap-1 rounded-[18px] border border-[#ffe46d] bg-[#fffef7]"
+            className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-neutral-100 px-3.5 py-2.5"
             aria-live="polite"
           >
-            <span className="text-[10px] font-extrabold uppercase tracking-[2px] text-[#aaa79b]">
+            <span className="text-sm font-semibold text-neutral-700">
               Total support
             </span>
-            <strong className="max-w-full break-all px-2 text-center text-[38px] font-bold tracking-[-1.5px] text-neutral-950">
+            <strong className="max-w-full [overflow-wrap:anywhere] text-lg font-extrabold tabular-nums text-neutral-950">
               {formattedTotal}
             </strong>
           </div>
 
-          <Label className="sr-only" htmlFor="supporter-name">
-            Name or Instagram (optional)
-          </Label>
-          <Input
-            id="supporter-name"
-            name="supporterName"
-            className="h-[54px] rounded-[14px] border-[#deddd6] px-[15px] text-sm shadow-none"
-            placeholder="Name or @instagram (optional)"
-            maxLength={80}
-          />
-          <Label className="sr-only" htmlFor="support-message">
-            Say something nice (optional)
-          </Label>
-          <Textarea
-            id="support-message"
-            name="message"
-            className="min-h-[104px] resize-y rounded-[14px] border-[#deddd6] px-[15px] py-3.5 text-sm shadow-none"
-            placeholder="Say something nice..."
-            maxLength={300}
-          />
+          <details className="group/details rounded-xl border border-neutral-200 px-3.5">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-sm font-semibold text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500 [&::-webkit-details-marker]:hidden">
+              Add a name or message (optional)
+              <ChevronDown className="size-4 shrink-0 group-open/details:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="grid gap-3 pb-3 pt-1">
+              <div className="grid gap-1.5">
+                <Label htmlFor="supporter-name">Name or Instagram</Label>
+                <Input id="supporter-name" name="supporterName" className="h-11 rounded-lg" maxLength={80} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="support-message">Message</Label>
+                <Textarea id="support-message" name="message" className="min-h-20 resize-y rounded-lg" maxLength={300} />
+              </div>
+            </div>
+          </details>
 
-          <div className="mt-2 flex items-start gap-3 rounded-[10px] border border-[#ecebe6] bg-[#fbfbf9] p-3 text-[13px] leading-5 text-[#77766f] sm:items-center sm:px-4 sm:py-4 sm:text-sm">
+          <div className="flex items-start gap-2.5 px-1 py-1">
             <Checkbox
               id="support-agreement"
               className="mt-0.5 sm:mt-0"
@@ -138,7 +134,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             />
             <Label
               htmlFor="support-agreement"
-              className="min-w-0 flex-1 cursor-pointer items-start font-normal leading-5 text-[#77766f] sm:leading-relaxed"
+              className="min-w-0 flex-1 cursor-pointer items-start text-[13px] font-normal leading-5 text-neutral-700"
             >
               <span className="block min-w-0">
                 I have read and agree to the{" "}
@@ -152,12 +148,10 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
           <Button
             type="submit"
             disabled={!mockCheckoutEnabled || checkoutPaused || !isAgreed || !validAmount || isSubmitting}
-            className="mt-1 flex min-h-[58px] rounded-full border-4 border-[#101014] bg-[#101014] p-1 text-white hover:bg-[#101014]"
+            className="creator-support-submit landing-metal-rim min-h-12 whitespace-normal rounded-full px-3 py-2 text-center text-sm"
           >
-            <span className="flex min-h-10 w-full flex-1 items-center justify-center gap-2 rounded-full bg-[#ffed9b] text-[13px] font-extrabold text-[#565347]">
-              <Heart className="size-[15px] fill-[#e3b600] stroke-[#e3b600]" aria-hidden="true" />
-              {isSubmitting ? "Opening checkout…" : `Support ${formattedTotal}`}
-            </span>
+            <Heart className="size-4" aria-hidden="true" />
+            <span className="[overflow-wrap:anywhere]">{isSubmitting ? "Opening checkout…" : `Support ${formattedTotal}`}</span>
           </Button>
 
           {notice && (
@@ -168,8 +162,8 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
               {notice}
             </p>
           )}
-          <p className="m-0 flex items-center justify-center gap-2 text-[10px] text-[#a4a39c]">
-            <LockKeyhole className="size-[13px]" aria-hidden="true" />
+          <p className="m-0 flex items-center justify-center gap-2 text-xs text-neutral-600">
+            <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
             {checkoutPaused ? "Support checkout is temporarily paused" : mockCheckoutEnabled ? "Test checkout · No money is charged" : "Payments coming soon"}
           </p>
           <span className="sr-only">Supporting {creatorName}</span>

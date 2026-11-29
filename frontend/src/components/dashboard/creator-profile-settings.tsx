@@ -36,6 +36,7 @@ export function CreatorProfileSettings({
   const [fullName, setFullName] = useState(profile.fullName);
   const [username, setUsername] = useState(profile.username ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
+  const [about, setAbout] = useState(profile.about ?? "");
   const [photoUrl, setPhotoUrl] = useState(profile.profilePhoto?.startsWith("data:") ? "" : profile.profilePhoto ?? "");
   const [uploadedPhoto, setUploadedPhoto] = useState(profile.profilePhoto?.startsWith("data:image/jpeg;base64,") ? profile.profilePhoto : null);
   const [preview, setPreview] = useState<{ src: string; loaded: boolean }>();
@@ -72,7 +73,7 @@ export function CreatorProfileSettings({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || invalidLink || previewPending || (photoChanged && previewFailed)) return;
-    void onSave({ fullName: fullName.trim(), username, bio, profilePhoto: source });
+    void onSave({ fullName: fullName.trim(), username, bio, about, profilePhoto: source });
   }
 
   return (
@@ -102,10 +103,17 @@ export function CreatorProfileSettings({
             </div>
             <div className="grid gap-2">
               <Label htmlFor="settings-bio">Bio</Label>
-              <Textarea id="settings-bio" rows={5} maxLength={300} value={bio} aria-describedby="settings-bio-count"
-                onChange={(event) => setBio(event.target.value)} placeholder="Tell supporters what you create."
-                className="min-h-28 resize-y border-neutral-200 px-3 py-2" />
+              <Textarea id="settings-bio" rows={2} maxLength={300} value={bio} aria-describedby="settings-bio-count"
+                onChange={(event) => setBio(event.target.value)} placeholder="Write a short introduction for under your name."
+                className="resize-y border-neutral-200 px-3 py-2" />
               <p id="settings-bio-count" className="text-right text-xs text-neutral-500">{bio.length} / 300</p>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="settings-about">About</Label>
+              <Textarea id="settings-about" rows={5} maxLength={2000} value={about} aria-describedby="settings-about-count"
+                onChange={(event) => setAbout(event.target.value)} placeholder="Tell supporters more about your work."
+                className="min-h-28 resize-y border-neutral-200 px-3 py-2" />
+              <p id="settings-about-count" className="text-right text-xs text-neutral-500">{about.length} / 2000</p>
             </div>
           </CardContent>
         </Card>

@@ -19,7 +19,7 @@ The frontend defaults to `http://localhost:5001` for API requests. For another A
 - `POST /api/auth/logout` — clear the session cookie.
 - `GET /api/auth/me` — get the authenticated account and creator profile.
 - `GET /api/creator/profile` — get the authenticated creator's profile.
-- `PATCH /api/creator/profile` — update the authenticated creator's full name, username, bio, or profile photo.
+- `PATCH /api/creator/profile` — update the authenticated creator's full name, username, bio, about, or profile photo.
 - `GET /api/creator/earnings` — get the authenticated creator's earnings summary in BDT.
 - `GET /api/creator/analytics` — get Chokh pageviews and traffic breakdowns for the signed-in creator's public profile.
 

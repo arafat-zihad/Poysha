@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "cn";
 import {
   Card,
   CardContent,
@@ -15,7 +16,6 @@ import {
   getPublicCreatorProfile,
   type PublicCreatorProfile,
 } from "@/src/lib/api";
-import { CreatorAbout } from "./creator-about";
 import { CreatorActivity } from "./creator-activity";
 import { CreatorProfileHeader } from "./creator-profile-header";
 import { CreatorSupportCard } from "./creator-support-card";
@@ -25,6 +25,7 @@ export function CreatorPage({ username }: { username: string }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [shareNotice, setShareNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -53,10 +54,11 @@ export function CreatorPage({ username }: { username: string }) {
   async function sharePage() {
     try {
       await navigator.clipboard.writeText(window.location.href);
+      setShareNotice("");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("Could not copy the link. You can copy it from your browser.");
+      setShareNotice("Could not copy the link. You can copy it from your browser.");
     }
   }
 
@@ -87,12 +89,12 @@ export function CreatorPage({ username }: { username: string }) {
             <p className="text-sm leading-6 text-neutral-500">
               {error || "This creator page could not be found."}
             </p>
-            <Button
-              className="mt-6 bg-neutral-950 text-white hover:bg-neutral-800"
-              render={<Link href="/" />}
+            <Link
+              href="/"
+              className={cn(buttonVariants(), "mt-6 bg-neutral-950 text-white hover:bg-neutral-800")}
             >
               Go to Poysha
-            </Button>
+            </Link>
           </CardContent>
         </Card>
       </main>
@@ -100,28 +102,27 @@ export function CreatorPage({ username }: { username: string }) {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#fafaf8] px-3 pt-4 text-[#101014] sm:px-6 sm:pt-7">
-      <div
-        className="absolute inset-x-0 top-0 h-[90px] bg-[#eff0f2]"
-        aria-hidden="true"
-      />
-      <div className="relative mx-auto grid w-full max-w-[1196px] grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,.95fr)] lg:gap-[42px]">
-        <div className="grid min-w-0 gap-6 lg:gap-[42px]">
-          <CreatorProfileHeader
+    <main className="min-h-screen bg-gradient-to-b from-[#f0f2f5] via-[#fafaf8] to-[#fafaf8] px-4 pt-7 text-[#101014] sm:px-6 lg:pt-16">
+      <div className="mx-auto grid w-full max-w-[680px] grid-cols-1 items-start gap-5 lg:max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_minmax(360px,380px)] lg:grid-rows-[auto_1fr] lg:gap-6">
+        <CreatorProfileHeader
+          key={profile.username}
+          profile={profile}
+          copied={copied}
+          shareNotice={shareNotice}
+          onShare={() => void sharePage()}
+        />
+        <aside aria-labelledby="creator-support-heading" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <CreatorSupportCard
             key={profile.username}
-            profile={profile}
-            copied={copied}
-            onShare={() => void sharePage()}
+            creatorName={profile.fullName}
+            username={profile.username}
+            mockCheckoutEnabled={profile.mockCheckoutEnabled}
+            checkoutPaused={profile.checkoutPaused}
           />
-          <CreatorAbout profile={profile} />
-          <CreatorActivity profile={profile} />
-        </div>
-        <aside>
-          <CreatorSupportCard creatorName={profile.fullName} username={profile.username}
-            mockCheckoutEnabled={profile.mockCheckoutEnabled} checkoutPaused={profile.checkoutPaused} />
         </aside>
+        <CreatorActivity profile={profile} />
       </div>
-      <footer className="relative mx-auto mt-8 flex min-h-24 w-full max-w-[1196px] items-center justify-between gap-4 border-t border-[#e9e8e3] text-xs text-neutral-500">
+      <footer className="mx-auto mt-8 flex min-h-20 w-full max-w-[680px] items-center justify-between gap-4 border-t border-[#e9e8e3] text-xs text-neutral-600 lg:max-w-[1080px]">
         <Link
           className="flex items-center gap-2 font-extrabold text-neutral-950"
           href="/"

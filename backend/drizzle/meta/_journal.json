@@ -78,6 +78,13 @@
       "when": 1795549602820,
       "tag": "0010_net_creator_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795966874333,
+      "tag": "0011_jazzy_proteus",
+      "breakpoints": true
     }
   ]
 }

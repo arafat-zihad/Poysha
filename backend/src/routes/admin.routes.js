@@ -215,7 +215,7 @@ router.param("id", (req, res, next, value) => {
 
 async function findCreator(id, { includePhoto = false } = {}) {
   const [creator] = await db.select({
-    ...creatorFields, usernameAssignedAt: creatorProfiles.usernameAssignedAt, bio: creatorProfiles.bio,
+    ...creatorFields, usernameAssignedAt: creatorProfiles.usernameAssignedAt, bio: creatorProfiles.bio, about: creatorProfiles.about,
     ...(includePhoto && { profilePhoto: creatorProfiles.profilePhoto }),
   }).from(users)
     .innerJoin(creatorProfiles, eq(creatorProfiles.userId, users.id))
@@ -265,15 +265,15 @@ router.get("/creators/:id", async (req, res) => {
 router.get("/creators/:id/profile", async (req, res) => {
   const account = await readEditableCreator(db, req.creatorUserId);
   if (!account) return res.status(404).json({ message: "Creator not found." });
-  const { fullName, username, bio, profilePhoto, email } = account;
-  return res.json({ data: { fullName, username, bio, profilePhoto, email, revision: profileRevision(account) } });
+  const { fullName, username, bio, about, profilePhoto, email } = account;
+  return res.json({ data: { fullName, username, bio, about, profilePhoto, email, revision: profileRevision(account) } });
 });
 
 router.patch("/creators/:id/profile", async (req, res) => {
   const { reason, revision, ...fields } = req.body ?? {};
   if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 400 ||
       typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision) ||
-      Object.keys(fields).some((key) => !["fullName", "username", "bio", "profilePhoto", "email"].includes(key))) {
+      Object.keys(fields).some((key) => !["fullName", "username", "bio", "about", "profilePhoto", "email"].includes(key))) {
     return res.status(400).json({ message: "Provide valid profile fields and a reason of up to 400 characters." });
   }
   const parsed = parseProfileUpdate(fields, { allowEmail: true });

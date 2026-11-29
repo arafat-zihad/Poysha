@@ -25,9 +25,9 @@ const updateProfile = async (req, res) => {
           createdAt: sql`clock_timestamp()`,
         });
       }
-      const { username, bio, profilePhoto, fullName } = row;
+      const { username, bio, about, profilePhoto, fullName } = row;
       return {
-        username, bio, profilePhoto, updatedAt, profileRevision: profileRevision(row),
+        username, bio, about, profilePhoto, updatedAt, profileRevision: profileRevision(row),
         ...(values.fullName !== undefined && { fullName }),
       };
     });
@@ -73,6 +73,7 @@ const getProfile = async (req, res) => {
       .select({
         username: creatorProfiles.username,
         bio: creatorProfiles.bio,
+        about: creatorProfiles.about,
         profilePhoto: creatorProfiles.profilePhoto,
       })
       .from(creatorProfiles)
@@ -98,12 +99,12 @@ const getProfile = async (req, res) => {
   }
 };
 
-const getPublicProfile = async (req, res) => {
-  try {
-    const [profile] = await db
+function readPublicProfile(username, { legacy = false } = {}) {
+  return db
       .select({
         username: creatorProfiles.username,
-        bio: creatorProfiles.bio,
+        bio: legacy ? sql`null::text` : creatorProfiles.bio,
+        about: legacy ? creatorProfiles.bio : creatorProfiles.about,
         profilePhoto: creatorProfiles.profilePhoto,
         fullName: users.fullName,
         supporters: sql`(COUNT(${creatorEarnings.id}) + ${mockSupportCount})::int`,
@@ -115,17 +116,24 @@ const getPublicProfile = async (req, res) => {
         eq(creatorEarnings.creatorProfileId, creatorProfiles.id),
       )
       .where(and(
-        sql`lower(${creatorProfiles.username}) = lower(${req.params.username})`,
+        sql`lower(${creatorProfiles.username}) = lower(${username})`,
         eq(users.status, "active"),
       ))
-      .groupBy(
-        creatorProfiles.id,
-        creatorProfiles.username,
-        creatorProfiles.bio,
-        creatorProfiles.profilePhoto,
-        users.fullName,
-      )
+      .groupBy(creatorProfiles.id, users.fullName)
       .limit(1);
+}
+
+const getPublicProfile = async (req, res) => {
+  try {
+    const username = req.params.username;
+    const [profile] = await readPublicProfile(username).catch((error) => {
+      const databaseError = error.cause ?? error;
+      if (databaseError.code !== "42703" || !databaseError.message.includes("creator_profiles.about")) {
+        throw error;
+      }
+      // Older schemas store the public About text in bio.
+      return readPublicProfile(username, { legacy: true });
+    });
 
     if (!profile) {
       return res.status(404).json({

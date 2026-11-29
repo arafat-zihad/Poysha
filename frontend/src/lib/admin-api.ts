@@ -107,7 +107,7 @@ export type PaymentFinding = {
   createdAt: string;
 };
 export type CreatorDetail = {
-  creator: AdminCreator & { bio: string | null };
+  creator: AdminCreator & { bio: string | null; about: string | null };
   moderation: AuditEvent | null;
 };
 export type EditableCreatorProfile = {
@@ -115,6 +115,7 @@ export type EditableCreatorProfile = {
   username: string;
   email: string;
   bio: string | null;
+  about: string | null;
   profilePhoto: string | null;
   revision: string;
 };

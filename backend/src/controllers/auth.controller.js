@@ -146,6 +146,7 @@ const register = async (req, res) => {
           username: creatorProfiles.username,
           profilePhoto: creatorProfiles.profilePhoto,
           bio: creatorProfiles.bio,
+          about: creatorProfiles.about,
         });
 
       await tx.insert(accountActivity).values({ userId: newUser.id, action: "account.created" });
@@ -282,6 +283,7 @@ const getMe = async (req, res) => {
         username: creatorProfiles.username,
         profilePhoto: creatorProfiles.profilePhoto,
         bio: creatorProfiles.bio,
+        about: creatorProfiles.about,
       })
       .from(users)
       .leftJoin(creatorProfiles, eq(users.id, creatorProfiles.userId))

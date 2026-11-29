@@ -114,6 +114,20 @@ button, input { font: inherit; }
     linear-gradient(155deg, #737a85, #eef0f3 19%, #a3aab4 41%, #f8f9fa 53%, #bec4cc 72%, #727a86) border-box;
 }
 
+.creator-support-submit {
+  --metal-rim-width: 3px;
+  --metal-fill: var(--yellow);
+  color: var(--ink);
+  font-weight: 800;
+}
+.creator-support-submit:hover:not(:disabled) { --metal-fill: #f4d400; }
+.creator-support-submit:disabled {
+  border-color: #dedbd1;
+  background: #fff5cb;
+  color: #625e50;
+  opacity: 1;
+}
+
 .hero-button {
   --metal-rim-width: 3px;
   --metal-fill: var(--yellow);
@@ -217,7 +231,8 @@ button, input { font: inherit; }
 }
 .auth-page .auth-card-wrap {
   min-height: calc(100svh - 76px);
-  padding: 24px 16px 64px;
+  align-items: start;
+  padding: 8px 16px 64px;
   background: transparent;
 }
 .auth-page .auth-card {
