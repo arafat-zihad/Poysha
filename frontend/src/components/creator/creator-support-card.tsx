@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { ChevronDown, Heart, LockKeyhole } from "lucide-react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import { Dialog } from "@base-ui/react/dialog";
+import { ChevronDown, Heart, LockKeyhole, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createMockCheckout } from "@/src/lib/api";
+import { MockCheckoutFlow } from "./mock-checkout-page";
 
 const PRESET_AMOUNTS = [100, 300];
 const amountFormat = new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 });
@@ -20,12 +21,19 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
   mockCheckoutEnabled: boolean;
   checkoutPaused: boolean;
 }) {
-  const router = useRouter();
   const [preset, setPreset] = useState<number | null>(PRESET_AMOUNTS[0]);
   const [customAmount, setCustomAmount] = useState("");
   const [isAgreed, setIsAgreed] = useState(false);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [checkoutId, setCheckoutId] = useState<string | null>(null);
+  const [processingCheckout, setProcessingCheckout] = useState(false);
+  const submissionInFlight = useRef(false);
+  const supportForm = useRef<HTMLFormElement>(null);
+  const supportHeading = useRef<HTMLHeadingElement>(null);
+  const firstAmount = useRef<HTMLButtonElement>(null);
+  const focusAmountOnClose = useRef(false);
+  const optionalDetails = useRef<HTMLDetailsElement>(null);
   const total = preset ?? Number(customAmount);
   const amount = preset === null ? customAmount : String(preset);
   const validAmount = total > 0 && /^\d{1,10}(?:\.\d{1,2})?$/.test(amount);
@@ -33,8 +41,9 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
 
   async function submitSupport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mockCheckoutEnabled || checkoutPaused || !validAmount || !isAgreed || isSubmitting) return;
+    if (!mockCheckoutEnabled || checkoutPaused || !validAmount || !isAgreed || submissionInFlight.current || checkoutId) return;
     const form = new FormData(event.currentTarget);
+    submissionInFlight.current = true;
     setIsSubmitting(true);
     setNotice("");
     try {
@@ -43,19 +52,33 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
         supporterName: String(form.get("supporterName") ?? ""),
         message: String(form.get("message") ?? ""),
       });
-      // The fragment keeps the private checkout ID out of pageview URLs.
-      router.push(`/checkout/mock#${data.id}`);
+      setCheckoutId(data.id);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not open test checkout.");
+    } finally {
+      submissionInFlight.current = false;
       setIsSubmitting(false);
     }
   }
 
+  function closeCheckout(focusAmount = false) {
+    focusAmountOnClose.current = focusAmount;
+    setCheckoutId(null);
+  }
+
+  const resetSupportForm = useCallback(() => {
+    supportForm.current?.reset();
+    if (optionalDetails.current) optionalDetails.current.open = false;
+    setPreset(PRESET_AMOUNTS[0]);
+    setCustomAmount("");
+    setIsAgreed(false);
+  }, []);
+
   return (
     <Card className="rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm ring-0 sm:p-6">
-      <form className="grid gap-3.5" onSubmit={submitSupport}>
+      <form ref={supportForm} className="grid gap-3.5" onSubmit={submitSupport}>
         <CardHeader className="px-0">
-          <h2 id="creator-support-heading" className="[overflow-wrap:anywhere] text-xl font-extrabold tracking-tight text-neutral-950 sm:text-[22px]">
+          <h2 id="creator-support-heading" ref={supportHeading} tabIndex={-1} className="[overflow-wrap:anywhere] text-xl font-extrabold tracking-tight text-neutral-950 outline-none sm:text-[22px]">
             Support {creatorName.trim().split(/\s+/)[0]}
           </h2>
         </CardHeader>
@@ -65,6 +88,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             {PRESET_AMOUNTS.map((amount) => (
               <Button
                 key={amount}
+                ref={amount === PRESET_AMOUNTS[0] ? firstAmount : undefined}
                 type="button"
                 variant="outline"
                 aria-pressed={preset === amount}
@@ -107,7 +131,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             </strong>
           </div>
 
-          <details className="group/details rounded-xl border border-neutral-200 px-3.5">
+          <details ref={optionalDetails} className="group/details rounded-xl border border-neutral-200 px-3.5">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-sm font-semibold text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500 [&::-webkit-details-marker]:hidden">
               Add a name or message (optional)
               <ChevronDown className="size-4 shrink-0 group-open/details:rotate-180" aria-hidden="true" />
@@ -169,6 +193,47 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
           <span className="sr-only">Supporting {creatorName}</span>
         </CardContent>
       </form>
+      <Dialog.Root
+        open={checkoutId !== null}
+        disablePointerDismissal
+        onOpenChange={(open, event) => {
+          if (open) return;
+          if (processingCheckout) {
+            event.cancel();
+            return;
+          }
+          closeCheckout();
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-neutral-950/50" />
+          <Dialog.Viewport className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4">
+            <Dialog.Popup
+              finalFocus={() => focusAmountOnClose.current ? firstAmount.current : supportHeading.current}
+              className="relative w-full max-w-[460px] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-neutral-200 bg-white p-5 text-neutral-950 shadow-2xl outline-none sm:p-7"
+            >
+              <Dialog.Title className="sr-only">Test checkout</Dialog.Title>
+              <Dialog.Close
+                aria-label="Close checkout"
+                disabled={processingCheckout}
+                className="absolute right-3 top-3 grid size-10 place-items-center rounded-full text-neutral-600 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-neutral-500 disabled:opacity-50"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </Dialog.Close>
+              {checkoutId && (
+                <MockCheckoutFlow
+                  key={checkoutId}
+                  checkoutId={checkoutId}
+                  onClose={() => closeCheckout()}
+                  onSupportAgain={() => closeCheckout(true)}
+                  onRecorded={resetSupportForm}
+                  onProcessingChange={setProcessingCheckout}
+                />
+              )}
+            </Dialog.Popup>
+          </Dialog.Viewport>
+        </Dialog.Portal>
+      </Dialog.Root>
     </Card>
   );
 }

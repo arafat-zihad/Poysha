@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { LoaderCircle } from "lucide-react";
+import { ArrowRight, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import {
   Card,
@@ -102,8 +101,8 @@ export function CreatorPage({ username }: { username: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#f0f2f5] via-[#fafaf8] to-[#fafaf8] px-4 pt-7 text-[#101014] sm:px-6 lg:pt-16">
-      <div className="mx-auto grid w-full max-w-[680px] grid-cols-1 items-start gap-5 lg:max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_minmax(360px,380px)] lg:grid-rows-[auto_1fr] lg:gap-6">
+    <main className="flex min-h-screen flex-col bg-gradient-to-b from-[#f0f2f5] via-[#fafaf8] to-[#fafaf8] px-4 pt-7 text-[#101014] sm:px-6 lg:pt-16">
+      <div className="mx-auto mb-8 grid w-full max-w-[680px] grid-cols-1 items-start gap-5 lg:max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_minmax(360px,380px)] lg:grid-rows-[auto_1fr] lg:gap-6">
         <CreatorProfileHeader
           key={profile.username}
           profile={profile}
@@ -122,23 +121,17 @@ export function CreatorPage({ username }: { username: string }) {
         </aside>
         <CreatorActivity profile={profile} />
       </div>
-      <footer className="mx-auto mt-8 flex min-h-20 w-full max-w-[680px] items-center justify-between gap-4 border-t border-[#e9e8e3] text-xs text-neutral-600 lg:max-w-[1080px]">
+      <footer className="mx-auto mt-auto grid w-full justify-items-center gap-3 py-6 text-center sm:gap-4 sm:py-7">
+        <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold text-neutral-600">
+          <Link href="/" className="hover:text-neutral-950 hover:underline">Home</Link>
+          <a href="#creator-support-heading" className="hover:text-neutral-950 hover:underline">Support</a>
+        </nav>
         <Link
-          className="flex items-center gap-2 font-extrabold text-neutral-950"
-          href="/"
+          className={cn(buttonVariants(), "creator-support-submit landing-metal-rim h-10 rounded-full px-5")}
+          href="/register"
         >
-          <Image src="/poysha-logo.png" alt="" width={28} height={28} className="rounded-lg" />
-          Poysha
+          Start your Poysha page <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
-        <p className="hidden sm:block">Simple support for creators.</p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => void sharePage()}
-        >
-          {copied ? "Copied" : "Share page"}
-        </Button>
       </footer>
     </main>
   );
