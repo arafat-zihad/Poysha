@@ -1,38 +1,23 @@
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const { eq, sql } = require("drizzle-orm");
+const { randomBytes } = require("node:crypto");
+const { and, eq, lte, sql } = require("drizzle-orm");
 
 const { db } = require("../config/db");
 const { reservedUsernames } = require("../config/reserved-usernames");
 const { maintenanceMessage, readControls, registrationsMessage } = require("../services/platform-controls");
-const { users, creatorProfiles, accountActivity } = require("../db/schema");
+const { users, creatorProfiles, accountActivity, revokedCreatorSessions } = require("../db/schema");
 const { profileRevision } = require("../services/creator-profile");
+const { readSession, sessionCookieOptions, setSessionCookie } = require("../services/creator-session");
+const { normalizeRegistrationEmail, verifiedRegistrationEmail } = require("../services/registration-email");
 
-const setSessionCookie = (res, user) => {
-  const token = jwt.sign(
-    {
-      userId: user.id,
-      sessionVersion: user.sessionVersion,
-    },
-    process.env.JWT_SECRET,
-    { algorithm: "HS256", expiresIn: "7d" },
-  );
-
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: "/",
-  });
-};
+const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 
 const register = async (req, res) => {
   try {
     if (!req.platformControls.registrationsOpen) {
       return res.status(503).json({ message: registrationsMessage });
     }
-    const { fullName, email, username, password } = req.body ?? {};
+    const { fullName, email, username, password, verificationCode } = req.body ?? {};
 
     if (
       typeof fullName !== "string" ||
@@ -50,7 +35,7 @@ const register = async (req, res) => {
     }
 
     const normalizedName = fullName.trim();
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = normalizeRegistrationEmail(email);
     const normalizedUsername = username.trim().toLowerCase();
 
     if (normalizedName.length > 100) {
@@ -59,13 +44,12 @@ const register = async (req, res) => {
       });
     }
 
-    if (
-      normalizedEmail.length > 255 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
-    ) {
-      return res.status(400).json({
-        message: "Please provide a valid email address.",
-      });
+    if (!normalizedEmail) {
+      return res.status(400).json({ message: "Please provide a valid email address." });
+    }
+
+    if (!verifiedRegistrationEmail(normalizedEmail, verificationCode)) {
+      return res.status(400).json({ message: "Enter the valid registration code sent to your email." });
     }
 
     if (!/^[a-zA-Z0-9_]{1,30}$/.test(normalizedUsername)) {
@@ -85,20 +69,6 @@ const register = async (req, res) => {
       });
     }
 
-    // 2. Check whether email already exists
-    const existingEmail = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(sql`lower(${users.email}) = ${normalizedEmail}`)
-      .limit(1);
-
-    if (existingEmail.length > 0) {
-      return res.status(409).json({
-        message: "An account with this email already exists.",
-      });
-    }
-
-    // 3. Check whether username already exists
     const existingUsername = await db
       .select({ id: creatorProfiles.id })
       .from(creatorProfiles)
@@ -111,10 +81,8 @@ const register = async (req, res) => {
       });
     }
 
-    // 4. Hash the password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // 5. Create user and creator profile in one transaction
     const result = await db.transaction(async (tx) => {
       const controls = await readControls(tx, "share");
       if (controls.maintenance || !controls.registrationsOpen) {
@@ -157,7 +125,6 @@ const register = async (req, res) => {
     const { sessionVersion, ...user } = result.user;
     setSessionCookie(res, { ...user, sessionVersion });
 
-    // 6. Send successful response
     return res.status(201).json({
       message: "Creator account created successfully.",
       data: { user, profile: result.profile },
@@ -213,22 +180,19 @@ const login = async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(sql`lower(${users.email}) = ${normalizedEmail}`)
+    if (normalizedEmail.length > 255 || Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(401).json({ message: "Invalid email or password." });
+    }
+    const [user] = await db.select().from(users)
+      .where(and(sql`lower(${users.email}) = ${normalizedEmail}`, eq(users.role, "creator")))
       .limit(1);
 
-    if (!user || Buffer.byteLength(password, "utf8") > 72 || !(await bcrypt.compare(password, user.passwordHash))) {
-      return res.status(401).json({
-        message: "Invalid email or password.",
-      });
+    const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? dummyHash);
+    if (!user || !passwordMatches) {
+      return res.status(401).json({ message: "Invalid email or password." });
     }
     if (user.status !== "active") {
       return res.status(403).json({ message: "This account is suspended." });
-    }
-    if (user.role === "admin") {
-      return res.status(403).json({ message: "Use the owner sign-in page at /admin." });
     }
 
     const account = await db.transaction(async (tx) => {
@@ -309,18 +273,27 @@ const getMe = async (req, res) => {
   }
 };
 
-const logout = (req, res) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-  });
+const logout = async (req, res) => {
+  if (req.get("origin") !== new URL(process.env.FRONTEND_URL).origin) {
+    return res.status(403).json({ message: "This request did not come from Poysha." });
+  }
+  let session;
+  try {
+    session = readSession(req.cookies?.token);
+  } catch {
+    // Expired or invalid cookies only need to be cleared.
+  }
 
-  return res.status(200).json({
-    message: "Logged out successfully.",
-    data: null,
-  });
+  if (session) {
+    await db.transaction(async (tx) => {
+      await tx.insert(revokedCreatorSessions).values({
+        tokenHash: session.tokenHash, expiresAt: session.expiresAt,
+      }).onConflictDoNothing();
+      await tx.delete(revokedCreatorSessions).where(lte(revokedCreatorSessions.expiresAt, sql`statement_timestamp()`));
+    });
+  }
+  res.clearCookie("token", sessionCookieOptions());
+  return res.status(200).json({ message: "Logged out successfully.", data: null });
 };
 
 module.exports = {

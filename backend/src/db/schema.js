@@ -275,7 +275,20 @@ const platformControls = pgTable("platform_controls", {
   check("platform_checkout_policy", sql`${table.checkoutPolicy} IN ('open', 'finish_pending', 'paused')`),
 ]);
 
+const revokedCreatorSessions = pgTable("revoked_creator_sessions", {
+  tokenHash: varchar("token_hash", { length: 64 }).primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [index("revoked_creator_sessions_expiry_idx").on(table.expiresAt)]);
+
+const authAttempts = pgTable("auth_attempts", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [index("auth_attempts_expiry_idx").on(table.expiresAt)]);
+
 module.exports = {
+  revokedCreatorSessions,
+  authAttempts,
   users,
   creatorProfiles,
   creatorEarnings,

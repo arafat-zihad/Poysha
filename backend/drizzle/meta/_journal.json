@@ -85,6 +85,13 @@
       "when": 1795966874333,
       "tag": "0011_jazzy_proteus",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796056462449,
+      "tag": "0012_auth_security",
+      "breakpoints": true
     }
   ]
 }

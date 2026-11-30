@@ -2,7 +2,7 @@ const { sql } = require("drizzle-orm");
 const { creatorProfiles, mockPayments } = require("../db/schema");
 const { netCreatorCredit } = require("../services/platform-fee");
 
-const mockCheckoutEnabled = process.env.NODE_ENV !== "production";
+const mockCheckoutEnabled = process.env.NODE_ENV !== "production" && process.env.ENABLE_MOCK_CHECKOUT === "true";
 const completedPayments = sql`FROM ${mockPayments}
   WHERE ${mockPayments.creatorProfileId} = ${creatorProfiles.id}
   AND ${mockPayments.status} = 'completed'`;

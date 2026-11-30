@@ -10,6 +10,7 @@ import {
   getCurrentAccount,
   loginAccount,
   registerCreator,
+  requestRegistrationEmail,
 } from "@/src/lib/api";
 
 export function AuthPage({
@@ -24,6 +25,8 @@ export function AuthPage({
   const [username, setUsername] = useState(normalizeUsername(initialUsername));
   const siteHost = useSiteHost();
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -36,7 +39,7 @@ export function AuthPage({
     }
     setError("");
 
-    const email = String(data.get("email") ?? "").trim();
+    const submittedEmail = email.trim();
     const password = String(data.get("password") ?? "");
 
     if (register && new TextEncoder().encode(password).byteLength > 72) {
@@ -47,15 +50,21 @@ export function AuthPage({
     setIsSubmitting(true);
     try {
       if (register) {
+        if (!codeSent) {
+          await requestRegistrationEmail(submittedEmail);
+          setCodeSent(true);
+          return;
+        }
         const result = await registerCreator({
           fullName: String(data.get("fullName") ?? "").trim(),
-          email,
+          email: submittedEmail,
           username,
           password,
+          verificationCode: String(data.get("verificationCode") ?? ""),
         });
         router.push(`/dashboard/${result.data.profile.username}`);
       } else {
-        await loginAccount({ email, password });
+        await loginAccount({ email: submittedEmail, password });
         const result = await getCurrentAccount();
         if (!result.data.username) {
           throw new Error("This account does not have a creator profile.");
@@ -89,11 +98,18 @@ export function AuthPage({
                 <label>Username<div className="auth-url"><span>{siteHost}/</span><input name="username" required maxLength={30} pattern="[a-zA-Z0-9_]+" value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} aria-label="Username" /></div></label>
               </>
             )}
-            <label>Email<input name="email" type="email" required placeholder="you@example.com" /></label>
+            <label>Email<input name="email" type="email" required placeholder="you@example.com" value={email} disabled={isSubmitting} onChange={(event) => { setEmail(event.target.value); setCodeSent(false); }} /></label>
             <label>Password<div className="password-field"><input name="password" type={showPassword ? "text" : "password"} required minLength={8} placeholder="••••••••" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button></div></label>
             {register && <label>Confirm password<div className="password-field"><input name="confirmPassword" type={showPassword ? "text" : "password"} required minLength={8} placeholder="••••••••" /></div></label>}
+            {register && codeSent && (
+              <>
+                <p role="status">Check your email for the registration code.</p>
+                <label>Registration code<input name="verificationCode" required maxLength={1024} autoComplete="one-time-code" /></label>
+                <button type="button" disabled={isSubmitting} onClick={() => setCodeSent(false)}>Request another code</button>
+              </>
+            )}
             {error && <div className="auth-error">{error}</div>}
-            <button className="auth-submit landing-metal-rim" type="submit" disabled={isSubmitting}>{isSubmitting ? "Please wait..." : register ? "Create account" : "Log in"}</button>
+            <button className="auth-submit landing-metal-rim" type="submit" disabled={isSubmitting}>{isSubmitting ? "Please wait..." : register ? (codeSent ? "Create account" : "Send registration code") : "Log in"}</button>
           </form>
           <div className="auth-switch">{register ? "Already have an account?" : "New to Poysha?"} <Link href={register ? "/login" : "/register"}>{register ? "Log in" : "Sign up"}</Link></div>
         </div>

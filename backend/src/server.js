@@ -2,10 +2,10 @@ const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const path = require("node:path");
+const { isIP } = require("node:net");
 require("dotenv").config({
   path: path.resolve(__dirname, "../.env"),
 });
-const { pool } = require("./config/db");
 const authRoutes = require("./routes/auth.routes");
 const profileRoutes = require("./routes/profile.routes");
 const earningsRoutes = require("./routes/earnings.routes");
@@ -16,6 +16,16 @@ const adminRoutes = require("./routes/admin.routes");
 const { loadPlatformControls, requirePlatformAvailable } = require("./services/platform-controls");
 const { startHealthMonitor } = require("./services/system-health");
 const app = express();
+const trustedProxies = (process.env.TRUSTED_PROXY_CIDRS || "").split(",").map((cidr) => cidr.trim()).filter(Boolean);
+for (const proxy of trustedProxies) {
+  const [address, prefix, extra] = proxy.split("/");
+  const family = isIP(address);
+  if (!family || extra !== undefined || (prefix !== undefined &&
+      (!/^\d{1,3}$/.test(prefix) || Number(prefix) < 1 || Number(prefix) > (family === 4 ? 32 : 128)))) {
+    throw new Error("TRUSTED_PROXY_CIDRS must contain IP addresses or nonzero CIDR ranges.");
+  }
+}
+if (trustedProxies.length) app.set("trust proxy", trustedProxies);
 
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET must be configured.");
@@ -49,7 +59,7 @@ app.get("/api/platform/status", loadPlatformControls, (req, res) => {
   res.json({ data: { maintenance } });
 });
 const platformGate = [loadPlatformControls, requirePlatformAvailable];
-app.use("/api/auth", platformGate, authRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/api/creator/profile", platformGate, profileRoutes);
 app.use("/api/creator/earnings", platformGate, earningsRoutes);
 app.use("/api/creator/withdrawals", platformGate, withdrawalRoutes);
@@ -61,30 +71,6 @@ app.get("/", (req, res) => {
   res.json({
     message: "Poysha API is running!",
   });
-});
-
-app.get("/db-test", async (req, res) => {
-  try {
-    const result = await pool.query("SELECT NOW()");
-
-    res.json({
-      message: "PostgreSQL connected successfully!",
-      databaseTime: result.rows[0].now,
-    });
-  } catch (error) {
-    console.error("Database connection failed:", error.message);
-
-    const message =
-      error.code === "28P01"
-        ? "Database authentication failed. Check DB_USER and DB_PASSWORD in backend/.env."
-        : error.code === "3D000"
-          ? "The configured PostgreSQL database does not exist. Check DB_NAME in backend/.env."
-          : "Database connection failed.";
-
-    res.status(503).json({
-      message,
-    });
-  }
 });
 
 const PORT = process.env.PORT || 5001;

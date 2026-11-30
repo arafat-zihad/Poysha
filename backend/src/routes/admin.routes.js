@@ -19,10 +19,10 @@ const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorPr
 const { readSystemHealth, readRecoveryHistory } = require("../services/system-health");
 const { readOwnerWithdrawals, approveWithdrawal } = require("../services/withdrawals");
 
+const { limitAuthAttempts } = require("../services/auth-attempts");
+
 const router = express.Router();
 const pageSize = 25;
-const attempts = new Map();
-const attemptWindow = 5 * 60_000;
 // An unrelated bcrypt hash keeps comparisons similar for unknown accounts.
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 
@@ -36,22 +36,7 @@ router.use((req, res, next) => {
   next();
 });
 
-router.post("/session", async (req, res) => {
-  const now = Date.now();
-  const key = req.ip;
-  for (const [address, window] of attempts) {
-    if (window.until <= now) attempts.delete(address);
-  }
-  let window = attempts.get(key);
-  if (!window && attempts.size < 1024) {
-    window = { count: 0, until: now + attemptWindow };
-    attempts.set(key, window);
-  }
-  if (!window || window.count >= 10) {
-    return res.status(429).set("Retry-After", "300").json({ message: "Too many sign-in attempts. Try again in five minutes." });
-  }
-  window.count++;
-
+router.post("/session", limitAuthAttempts("owner-login", 10, 300), async (req, res) => {
   const { email, password, code } = req.body ?? {};
   if (typeof email !== "string" || email.length > 255 ||
       typeof password !== "string" || !password || Buffer.byteLength(password) > 72 ||
@@ -94,7 +79,6 @@ router.post("/session", async (req, res) => {
   });
   if (!accepted) return invalid();
 
-  attempts.delete(key);
   res.cookie(cookieName, token, { ...adminCookieOptions(), maxAge: sessionLifetime });
   return res.json({ data: { id: owner.id, fullName: owner.fullName } });
 });

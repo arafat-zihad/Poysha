@@ -1245,7 +1245,7 @@ function AdminCreatorAvatar({ creator, size, className }: {
   creator: AdminCreator; size: number; className: string;
 }) {
   const [failedSource, setFailedSource] = useState<string>();
-  const photo = creator.profilePhoto;
+  const photo = creator.profilePhoto?.startsWith("data:image/jpeg;base64,") ? creator.profilePhoto : undefined;
 
   return (
     <span aria-hidden="true" className={`grid shrink-0 place-items-center overflow-hidden rounded-xl font-semibold ${className}`}>

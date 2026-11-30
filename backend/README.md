@@ -12,11 +12,18 @@ The API listens on port `5001` by default. `FRONTEND_URL` must be the frontend's
 
 The frontend defaults to `http://localhost:5001` for API requests. For another API host, set `NEXT_PUBLIC_API_URL` in the frontend's `.env.local` file.
 
+For public registration, set `RESEND_API_KEY` and `REGISTRATION_EMAIL_FROM` to a sending key and an address on a verified domain. New creators must enter the code delivered to their mailbox before an account is created. Existing creator accounts can still sign in. [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email)
+
+Auth attempt limits are shared across API instances using PostgreSQL. If Express runs behind a reverse proxy, set `TRUSTED_PROXY_CIDRS` to the exact proxy IPs or networks you operate and ensure the edge overwrites client forwarding headers. Leave it empty for direct traffic.
+
+Remote PostgreSQL hosts require certificate and hostname verification. Set `DB_TLS_CA_FILE` to an absolute path for the CA certificate and use the hostname from the database certificate in `DB_HOST`. Local Unix sockets and loopback hosts can use `DB_TLS_MODE=disable`.
+
 ## Creator endpoints
 
-- `POST /api/auth/register` — create a creator account and profile.
+- `POST /api/auth/register/email` — send a mailbox verification code.
+- `POST /api/auth/register` — create a creator account and profile with a valid `verificationCode`.
 - `POST /api/auth/login` — log in and receive the HTTP-only session cookie.
-- `POST /api/auth/logout` — clear the session cookie.
+- `POST /api/auth/logout` — revoke the current creator session and clear its cookie.
 - `GET /api/auth/me` — get the authenticated account and creator profile.
 - `GET /api/creator/profile` — get the authenticated creator's profile.
 - `PATCH /api/creator/profile` — update the authenticated creator's full name, username, bio, about, or profile photo.
@@ -54,7 +61,7 @@ The future gateway adapter should use `src/services/support-payments.js` from tr
 2. Authenticate provider notifications and validate capture against the merchant account, order ID, amount, and currency on the server. Pass only independently verified captured-payment details to `recordVerifiedCapture`.
 3. Treat an exact replay as already recorded. Send review results to Finance for investigation. Eligible captures create one pending creator earnings entry in the same PostgreSQL transaction. Bank settlement, payouts, and refunds are separate integration work.
 
-No gateway or public confirmation endpoint is configured. Simulated support stays in `mock_payments` and appears separately from recorded earnings on the creator dashboard.
+No gateway or public confirmation endpoint is configured. Simulated support stays in `mock_payments` and appears separately from recorded earnings on the creator dashboard. Enable simulation explicitly with `ENABLE_MOCK_CHECKOUT=true` on a separate development or test database. The flag is ignored in production.
 
 ## System health and recovery
 
@@ -68,7 +75,13 @@ npm run backup:verify
 npm run backup:verify -- <backup-id>
 ```
 
-The backup records row counts from the same PostgreSQL snapshot as the archive. Verification checks its SHA-256 digest, restores it to a temporary PostgreSQL cluster with a private Unix socket, compares counts for accounts, payments, audit logs and other core tables, then removes the temporary cluster. Both commands record their outcomes in the owner console.
+The backup records row counts from the same PostgreSQL snapshot as the archive. Verification checks its SHA-256 digest, restores it to a temporary PostgreSQL cluster with a private Unix socket, compares counts for accounts, payments, audit logs and other core tables, including withdrawals for newly created backups, then removes the temporary cluster. Both commands record their outcomes in the owner console.
+
+Before serving traffic from a restored production database, invalidate restored creator and owner sessions. Rotate `JWT_SECRET` across all API instances and clear restored owner-session tokens in the database:
+
+```sql
+UPDATE admin_credentials SET session_hash = NULL, session_expires_at = NULL;
+```
 
 The default storage location is `~/.poysha/operations`. Set `POYSHA_OPERATIONS_DIR` to change it and use the same private directory for the backend and recovery commands. The directory and archives contain sensitive account and payment data and are restricted to the service account. These commands create local logical backups. They leave scheduling, off-host storage and retention to the deployment. Keep the service's credentials and keys in their own backup location. [PostgreSQL backup and restore documentation](https://www.postgresql.org/docs/current/backup.html)
 

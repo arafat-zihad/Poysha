@@ -6,6 +6,7 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const { Client } = require("pg");
 const { databaseOptions } = require("../src/config/db");
+const { backupTlsEnv } = require("../src/config/db-tls");
 const { operationsDirectory, readRuns, runIdPattern, writeRecord } = require("../src/services/operations-store");
 
 const exec = promisify(execFile);
@@ -13,11 +14,13 @@ const commandTimeout = 30 * 60_000;
 const controller = new AbortController();
 const checkedTables = [
   "users", "creator_profiles", "creator_earnings", "support_payments", "payment_reconciliation",
-  "mock_payments", "admin_credentials", "admin_audit_logs", "account_activity", "platform_controls",
+  "mock_payments", "admin_credentials", "admin_audit_logs", "account_activity", "platform_controls", "withdrawals",
 ];
-const countsQuery = "SELECT " + checkedTables.map((table) =>
-  `(SELECT count(*)::text FROM public."${table}") AS "${table}"`).join(", ") +
-  ', (SELECT count(*)::text FROM drizzle."__drizzle_migrations") AS migrations';
+function countsQuery(tables) {
+  return "SELECT " + tables.map((table) =>
+    `(SELECT count(*)::text FROM public."${table}") AS "${table}"`).join(", ") +
+    ', (SELECT count(*)::text FROM drizzle."__drizzle_migrations") AS migrations';
+}
 
 class RecoveryError extends Error {}
 
@@ -26,7 +29,7 @@ async function command(program, args, { password, timeout = commandTimeout, clea
     await exec(program, args, {
       env: {
         PATH: process.env.PATH, HOME: process.env.HOME, LC_ALL: "C", PGCONNECT_TIMEOUT: "5",
-        ...(password && { PGPASSWORD: password }),
+        ...(password && { PGPASSWORD: password, ...backupTlsEnv }),
       },
       timeout,
       signal: cleanup ? undefined : controller.signal,
@@ -55,7 +58,7 @@ async function createBackup(directory, id) {
     await client.connect();
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const { rows: [{ snapshot }] } = await client.query("SELECT pg_export_snapshot() AS snapshot");
-    const { rows: [counts] } = await client.query(countsQuery);
+    const { rows: [counts] } = await client.query(countsQuery(checkedTables));
     const { host, port, user, database, password } = databaseOptions;
     if (/=|^postgres(?:ql)?:\/\//.test(database)) {
       throw new RecoveryError("Configure DB_NAME as a database name for backup.");
@@ -106,11 +109,12 @@ async function verifyBackup(directory, backup) {
       "--single-transaction", "--no-owner", "--no-privileges", "--no-password",
       `--host=${socket}`, `--port=${port}`, `--username=${user}`, "--dbname=postgres", archive,
     ]);
-    const target = new Client({ host: socket, port, user, database: "postgres", connectionTimeoutMillis: 5_000, query_timeout: commandTimeout });
+    const target = new Client({ host: socket, port, user, database: "postgres", ssl: false, connectionTimeoutMillis: 5_000, query_timeout: commandTimeout });
     target.on("error", () => {});
     try {
       await target.connect();
-      const { rows: [counts] } = await target.query(countsQuery);
+      const tables = checkedTables.filter((table) => table !== "withdrawals" || backup.counts?.withdrawals !== undefined);
+      const { rows: [counts] } = await target.query(countsQuery(tables));
       if (Object.entries(counts).some(([table, count]) => count !== backup.counts?.[table])) {
         throw new RecoveryError("Restored row counts differ from the backup snapshot.");
       }

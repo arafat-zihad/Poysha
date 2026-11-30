@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withChokh } from "@chokh/next/config";
+import { chokhUrl } from "./src/lib/chokh-url";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
@@ -30,5 +31,5 @@ const nextConfig: NextConfig = {
 };
 
 export default withChokh(nextConfig, {
-  url: process.env.NEXT_PUBLIC_CHOKH_URL,
+  url: chokhUrl(),
 });
