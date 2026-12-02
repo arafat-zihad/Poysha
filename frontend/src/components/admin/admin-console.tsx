@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ViewsChart } from "@/src/components/analytics/views-chart";
 import { ApiError, request, type CreatorAnalytics } from "@/src/lib/api";
 import { preparePhoto } from "@/src/lib/profile-photo";
 import { normalizeUsername } from "@/src/lib/validations";
@@ -34,7 +35,8 @@ const navigation = [
   { label: "Audit log", href: "/admin/audit", Icon: ClipboardList },
 ] as const;
 export type Section = typeof navigation[number]["label"];
-const sectionDescriptions: Record<Exclude<Section, "Overview">, string> = {
+const sectionDescriptions: Record<Section, string> = {
+  Overview: "Track creator accounts, earnings, and site traffic.",
   Creators: "Find creator accounts and review their activity, earnings, and access.",
   Finance: "Review payments, recorded earnings, and reconciliation findings.",
   Withdrawals: "Review payout requests and see completed withdrawals.",
@@ -44,13 +46,12 @@ const sectionDescriptions: Record<Exclude<Section, "Overview">, string> = {
 };
 const integer = new Intl.NumberFormat("en-BD");
 const timestamp = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
-const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
 const money = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" });
 const overviewMoney = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", currencyDisplay: "narrowSymbol" });
 const regionNames = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
-const panelStyle = "admin-surface min-w-0 gap-4 rounded-2xl py-5 ring-0 sm:gap-5 sm:py-6";
-const outlined = "admin-outline h-9";
-const primary = "admin-primary h-9 px-4";
+const panelStyle = "landing-metal-rim dashboard-metal-subtle min-w-0 gap-4 rounded-3xl py-5 shadow-sm ring-0 sm:gap-5 sm:py-6";
+const outlined = "h-9 rounded-full border-neutral-200 bg-white px-3 text-neutral-800 hover:bg-neutral-50";
+const primary = "landing-metal-rim dashboard-metal-action h-9 rounded-full px-4 font-semibold";
 const selectField = "admin-select h-9 text-sm";
 
 function displayDate(value: string) {
@@ -96,8 +97,8 @@ function Panel({ title, icon: Icon, action, children }: { title: string; icon?: 
   return (
     <Card className={panelStyle}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
-        <CardTitle className="flex min-w-0 items-center gap-2.5 text-base font-semibold tracking-tight">
-          {Icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f2f1eb] text-[#52594b]"><Icon className="size-4" aria-hidden="true" /></span>}
+        <CardTitle className="flex min-w-0 items-center gap-2.5 text-base font-bold tracking-tight sm:text-lg">
+          {Icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-neutral-100 text-neutral-700"><Icon className="size-4" aria-hidden="true" /></span>}
           <h2 className="min-w-0 break-words">{title}</h2>
         </CardTitle>
         {action}
@@ -115,31 +116,40 @@ function LoadState({ error, retry }: { error?: string; retry: () => void }) {
     </div>
   ) : <div role="status" className="grid gap-2 motion-safe:animate-pulse">
     <span className="sr-only">Loading…</span>
-    <span className="h-3 w-1/3 max-w-48 rounded-full bg-[#e9e7df]" />
-    <span className="h-3 w-2/3 max-w-xs rounded-full bg-[#f0eee7]" />
+    <span className="h-3 w-1/3 max-w-48 rounded-full bg-neutral-200" />
+    <span className="h-3 w-2/3 max-w-xs rounded-full bg-neutral-100" />
   </div>;
 }
 
 function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
   return (
-    <div className="grid justify-items-center rounded-xl border border-dashed border-[#e2dfd4] bg-[#faf9f5] px-4 py-10 text-center">
-      <span className="mb-3 grid size-10 place-items-center rounded-xl bg-[#eeece2] text-[#59604f]"><Icon className="size-5" aria-hidden="true" /></span>
+    <div className="grid justify-items-center rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-4 py-10 text-center">
+      <span className="mb-3 grid size-10 place-items-center rounded-xl bg-neutral-100 text-neutral-700"><Icon className="size-5" aria-hidden="true" /></span>
       <p className="text-sm font-semibold">{title}</p>
-      {children && <p className="mt-1 max-w-sm text-sm leading-relaxed text-[var(--admin-muted)]">{children}</p>}
+      {children && <p className="mt-1 max-w-sm text-sm leading-relaxed text-(--muted)">{children}</p>}
+    </div>
+  );
+}
+
+function SectionHeading({ section }: { section: Section }) {
+  return (
+    <div className="min-w-0">
+      <h1 id="owner-section-title" className="text-3xl font-bold tracking-tight sm:text-[34px]">{section}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-(--muted)">{sectionDescriptions[section]}</p>
     </div>
   );
 }
 
 function Metric({ label, value, icon: Icon, detail }: { label: string; value: string; icon: LucideIcon; detail?: string }) {
   return (
-    <Card className="min-w-0 gap-4 rounded-xl border border-white/15 bg-white/[.07] py-4 text-white ring-0 sm:py-5">
-      <CardHeader className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-4 sm:px-5">
-        <CardTitle className="min-w-0 flex-1 text-sm font-medium leading-snug text-[#e0e2d8]">{label}</CardTitle>
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f4d3531a] text-[#ffdc44]"><Icon className="size-4" aria-hidden="true" /></span>
+    <Card className="landing-metal-rim dashboard-metal-subtle min-w-0 gap-3 rounded-2xl py-4 shadow-sm ring-0 sm:py-5">
+      <CardHeader className="flex items-center gap-2.5 px-4 sm:px-5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-(--yellow-soft) text-(--ink)"><Icon className="size-4" aria-hidden="true" /></span>
+        <CardTitle className="min-w-0 text-sm font-semibold leading-snug text-(--muted)">{label}</CardTitle>
       </CardHeader>
-      <CardContent className="min-h-14 px-4 sm:px-5">
-        <p className="break-words text-xl font-semibold tracking-tight tabular-nums sm:text-[1.875rem]">{value}</p>
-        {detail && <p className="mt-1 text-xs text-[#d0d3c9]">{detail}</p>}
+      <CardContent className="px-4 sm:min-h-14 sm:px-5">
+        <p className="wrap-anywhere text-xl font-bold tracking-tight tabular-nums sm:text-2xl xl:text-[1.75rem]">{value}</p>
+        {detail && <p className="mt-1 text-xs text-(--muted)">{detail}</p>}
       </CardContent>
     </Card>
   );
@@ -147,7 +157,7 @@ function Metric({ label, value, icon: Icon, detail }: { label: string; value: st
 
 function DateRange({ days, onChange, label }: { days: number; onChange: (days: number) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="admin-segments">
+    <div role="group" aria-label={label} className="admin-segments admin-date-range">
       {[7, 30, 90].map((range) => (
         <Button key={range} type="button" variant="ghost" size="sm"
           aria-pressed={days === range} onClick={() => onChange(range)}>Last {range} days</Button>
@@ -160,8 +170,6 @@ function Traffic({ path, overviewDays }: { path: string; overviewDays?: number }
   const [trafficDays, setTrafficDays] = useState(7);
   const days = overviewDays ?? trafficDays;
   const { data, error, retry } = useAdminData<CreatorAnalytics>(`${path}?days=${days}`);
-  const series = data?.series ?? [];
-  const peak = Math.max(1, ...series.map(({ views }) => views));
   const groups = data ? [
     { label: "Pages", rows: data.pages, Icon: ReceiptText },
     { label: "Countries", rows: data.countries, Icon: Globe },
@@ -175,41 +183,25 @@ function Traffic({ path, overviewDays }: { path: string; overviewDays?: number }
     }>
       {!data ? <div className="grid gap-4">
         <LoadState error={error} retry={retry} />
-        {!error && <div aria-hidden="true" className="admin-grid-chart h-44 rounded-xl border border-[#edeae0] bg-[#faf9f5] sm:h-64" />}
+        {!error && <ViewsChart points={undefined} days={days} />}
       </div> : (
         <div className="grid gap-5">
           {data.partial && <LoadState error="Some traffic reports are unavailable." retry={retry} />}
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-[#eeeae1] pb-4">
-            <p className="grid gap-1 text-sm text-[var(--admin-muted)]">
-              <strong className="text-3xl leading-none tracking-tight tabular-nums text-[var(--admin-ink)]">{data.totalViews === null ? "—" : integer.format(data.totalViews)}</strong>
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-neutral-200 pb-4">
+            <p className="grid gap-1 text-sm text-(--muted)">
+              <strong className="text-3xl leading-none tracking-tight tabular-nums text-(--ink)">{data.totalViews === null ? "—" : integer.format(data.totalViews)}</strong>
               Pageviews
             </p>
-            <p className="grid gap-1 text-sm text-[var(--admin-muted)]">
-              <strong className="text-xl leading-none tabular-nums text-[var(--admin-ink)]">{data.todayViews === null ? "—" : integer.format(data.todayViews)}</strong>
+            <p className="grid gap-1 text-sm text-(--muted)">
+              <strong className="text-xl leading-none tabular-nums text-(--ink)">{data.todayViews === null ? "—" : integer.format(data.todayViews)}</strong>
               Views today
             </p>
           </div>
-          {series.length > 0 && (
-            <div aria-label="Daily pageviews" className="rounded-xl border border-[#edeae0] bg-[#faf9f5] p-3 sm:p-4">
-              <ul className="admin-grid-chart grid h-36 items-end gap-px sm:h-52 sm:gap-0.5" style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}>
-                {series.map(({ start, views }) => (
-                  <li key={start} title={`${day.format(start)}: ${views} views`} className="relative h-full">
-                    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 mx-auto max-w-15 rounded-t-sm bg-linear-to-t from-[#ddaa20] to-[#ffdc44]"
-                      style={{ height: `${views / peak * 100}%` }} />
-                    <span className="sr-only">{day.format(start)}, {views} views</span>
-                  </li>
-                ))}
-              </ul>
-              <div aria-hidden="true" className="mt-2 flex justify-between gap-2 border-t border-neutral-200 pt-2 text-xs text-neutral-500">
-                {series.filter((_, i) => [0, Math.floor(series.length / 2), series.length - 1].includes(i))
-                  .map(({ start }) => <span key={start}>{day.format(start)}</span>)}
-              </div>
-            </div>
-          )}
+          <ViewsChart points={data.series} days={days} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {groups.map(({ label, rows, Icon }) => (
-              <div key={label} className="min-w-0 rounded-xl border border-[#eeeae0] bg-[#fbfaf7] p-3.5 text-sm">
-                <h3 className="flex items-center gap-2 font-semibold"><Icon aria-hidden="true" className="size-4 text-[#6a705e]" />{label}</h3>
+              <div key={label} className="min-w-0 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 text-sm">
+                <h3 className="flex items-center gap-2 font-semibold"><Icon aria-hidden="true" className="size-4 text-neutral-600" />{label}</h3>
                 {rows?.length ? <ul className="mt-2 grid gap-1.5">
                   {rows.map(({ key, views }) => {
                     const name = label === "Countries" && /^[A-Za-z]{2}$/.test(key) ? regionNames.of(key.toUpperCase()) ?? key : key;
@@ -229,25 +221,24 @@ function Overview() {
   const [days, setDays] = useState(7);
   const { data, error, retry } = useAdminData<AdminOverview>(`/overview?days=${days}`);
   return (
-    <div className="grid gap-5">
-      <div className="admin-masthead grid gap-3 rounded-2xl p-3 sm:p-5 xl:gap-4 xl:p-6">
-        <div className="flex justify-end">
-          <DateRange days={days} onChange={setDays} label="Overview date range" />
-        </div>
-        {data ? (
-          <div className="grid gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 xl:gap-4">
-            <Metric label="Creator accounts" icon={Users} value={integer.format(data.creators)} />
-            <Metric label="Suspended creators" icon={UserRoundX} value={integer.format(data.suspended)} />
-            <Metric label="All creators’ earnings" icon={Wallet} value={overviewMoney.format(data.creatorEarnings as `${number}`)}
-              detail="Gross completed support" />
-            <Metric label="Poysha’s earnings" icon={CreditCard} value={overviewMoney.format(data.poyshaEarnings as `${number}`)}
-              detail="2.5% per completed payment" />
-          </div>
-        ) : <LoadState error={error} retry={retry} />}
-        {data?.includesMockPayments && <p className="text-xs text-[#d0d3c9]">Earnings include mock payments in this environment.</p>}
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <SectionHeading section="Overview" />
+        <DateRange days={days} onChange={setDays} label="Overview date range" />
       </div>
+      {data ? (
+        <div className="grid gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 xl:gap-4">
+          <Metric label="Creator accounts" icon={Users} value={integer.format(data.creators)} />
+          <Metric label="Suspended creators" icon={UserRoundX} value={integer.format(data.suspended)} />
+          <Metric label="All creators’ earnings" icon={Wallet} value={overviewMoney.format(data.creatorEarnings as `${number}`)}
+            detail="Gross completed support" />
+          <Metric label="Poysha’s earnings" icon={CreditCard} value={overviewMoney.format(data.poyshaEarnings as `${number}`)}
+            detail="2.5% per completed payment" />
+        </div>
+      ) : <div className={`${panelStyle} px-4 sm:px-6`}><LoadState error={error} retry={retry} /></div>}
+      {data?.includesMockPayments && <p className="text-xs text-(--muted)">Earnings include mock payments in this environment.</p>}
       <Traffic path="/traffic" overviewDays={days} />
-    </div>
+    </>
   );
 }
 
@@ -268,13 +259,13 @@ function Creators() {
 
   return (
     <Panel title="Find a creator" icon={Users}>
-      <form className="mb-5 flex flex-wrap items-center gap-2.5 rounded-xl border border-[#eeeae0] bg-[#faf9f5] p-3" onSubmit={(event) => {
+      <form className="mb-5 flex flex-wrap items-center gap-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3" onSubmit={(event) => {
         event.preventDefault();
         setBefore(null);
         setSearch(query.trim());
       }}>
         <div className="relative w-full sm:max-w-xs">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#74786b]" />
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-500" />
           <Input aria-label="Search creators" placeholder="Name, username or email" value={query}
             onChange={(event) => setQuery(event.target.value)} maxLength={100} className="h-9 pl-9" />
         </div>
@@ -285,9 +276,9 @@ function Creators() {
         <Button type="submit" className={primary}>Search</Button>
       </form>
       {!data ? <LoadState error={error} retry={retry} /> : data.rows.length ? (
-        <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-[#e8e6df]" role="region" aria-label="Creator results">
+        <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-neutral-200" role="region" aria-label="Creator results">
           <table role="table" className="block w-full text-left text-sm sm:table">
-            <thead className="sr-only bg-[#f6f5ef] text-xs font-semibold text-[var(--admin-muted)] sm:not-sr-only sm:table-header-group">
+            <thead className="sr-only bg-neutral-50 text-xs font-semibold text-(--muted) sm:not-sr-only sm:table-header-group">
               <tr><th scope="col" className="px-4 py-3">Creator</th><th scope="col" className="px-4 py-3">Status</th><th scope="col" className="px-4 py-3">Joined</th><th scope="col" className="px-4 py-3"><span className="sr-only">Open profile</span></th></tr>
             </thead>
             <tbody className="block divide-y divide-neutral-100 sm:table-row-group">
@@ -295,7 +286,7 @@ function Creators() {
                 <tr key={creator.id} className="grid grid-cols-[minmax(0,1fr)_auto] px-3 py-3 hover:bg-neutral-50 sm:table-row sm:p-0">
                   <th scope="row" className="min-w-0 pr-2 sm:px-4 sm:py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
-                      <AdminCreatorAvatar creator={creator} size={36} className="size-9 bg-[#eeece2] text-xs text-[#5e5540]" />
+                      <AdminCreatorAvatar creator={creator} size={36} className="size-9 bg-(--yellow-soft) text-xs text-(--ink)" />
                       <div className="min-w-0">
                         <Link href={`/admin/creators/${creator.id}`} className="font-semibold text-neutral-950 hover:underline">{creator.fullName}</Link>
                         <span className="block break-all text-xs font-normal text-neutral-500">@{creator.username} · {creator.email}</span>
@@ -372,9 +363,9 @@ function TransactionRow({ row, kind, path }: { row: FinancialRecord; kind: keyof
   return (
     <li className="border-b border-neutral-100 last:border-0">
       <details className="group" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3.5 marker:content-none hover:bg-[#f8f7f2]">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3.5 marker:content-none hover:bg-neutral-50">
           <div className="flex min-w-0 items-center gap-3 text-sm">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#eeece2] text-[#625a47]"><ReceiptText aria-hidden="true" className="size-4" /></span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-neutral-100 text-neutral-700"><ReceiptText aria-hidden="true" className="size-4" /></span>
             <div className="min-w-0">
               <p className="break-words font-semibold">{row.creatorName}</p>
               <p className="break-all text-xs text-neutral-500">@{row.username} · {displayDate(row.createdAt)}</p>
@@ -386,7 +377,7 @@ function TransactionRow({ row, kind, path }: { row: FinancialRecord; kind: keyof
               <p className="font-semibold tabular-nums">{money.format(row.amount as `${number}`)}</p>
               <p className="text-xs capitalize text-neutral-500">{row.status}</p>
             </div>
-            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#e8e6df] text-neutral-600 transition-transform group-open:rotate-90"><ChevronRight className="size-3.5" /></span>
+            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-600 transition-transform group-open:rotate-90"><ChevronRight className="size-3.5" /></span>
           </div>
         </summary>
         <dl className="mb-3 grid gap-3 rounded-xl bg-neutral-50 p-4 text-sm sm:grid-cols-2">
@@ -470,7 +461,7 @@ function Finance({ path = "/finance" }: { path?: string }) {
           <Download aria-hidden="true" /> {exporting ? "Exporting…" : "Export CSV"}
         </Button>
       </div>
-      <form key={formVersion} className="admin-fieldset mb-5 grid gap-3 rounded-xl border border-[#eeeae0] bg-[#faf9f5] p-4 sm:grid-cols-2 xl:grid-cols-3"
+      <form key={formVersion} className="mb-5 grid gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-2 xl:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           const values = new URLSearchParams();
@@ -482,8 +473,8 @@ function Finance({ path = "/finance" }: { path?: string }) {
           setBefore(null);
           setExportError("");
         }}>
-        {path === "/finance" && <div className="grid gap-1.5"><Label htmlFor="finance-creator">Creator</Label><Input id="finance-creator" name="creator" maxLength={100} placeholder="Name or username" className="bg-white" /></div>}
-        <div className="grid gap-1.5"><Label htmlFor="finance-transaction">Transaction ID</Label><Input id="finance-transaction" name="transaction" maxLength={36} placeholder="Exact record ID" className="bg-white" /></div>
+        {path === "/finance" && <div className="grid min-w-0 gap-1.5"><Label htmlFor="finance-creator">Creator</Label><Input id="finance-creator" name="creator" maxLength={100} placeholder="Name or username" className="h-9" /></div>}
+        <div className="grid min-w-0 gap-1.5"><Label htmlFor="finance-transaction">Transaction ID</Label><Input id="finance-transaction" name="transaction" maxLength={36} placeholder="Exact record ID" className="h-9" /></div>
         <div className="grid gap-1.5"><Label htmlFor="finance-status">Status</Label>
           <select id="finance-status" name="status" className={selectField}>
             <option value="">All statuses</option>
@@ -491,7 +482,7 @@ function Finance({ path = "/finance" }: { path?: string }) {
           </select>
         </div>
         {kind === "payments" && <>
-          <div className="grid gap-1.5"><Label htmlFor="finance-reference">Provider reference</Label><Input id="finance-reference" name="reference" maxLength={128} placeholder="Exact provider reference" className="bg-white" /></div>
+          <div className="grid min-w-0 gap-1.5"><Label htmlFor="finance-reference">Provider reference</Label><Input id="finance-reference" name="reference" maxLength={128} placeholder="Exact provider reference" className="h-9" /></div>
           <div className="grid gap-1.5"><Label htmlFor="finance-review">Reconciliation</Label>
             <select id="finance-review" name="review" className={selectField}>
               <option value="">All records</option>
@@ -500,19 +491,19 @@ function Finance({ path = "/finance" }: { path?: string }) {
             </select>
           </div>
         </>}
-        <div className="grid gap-1.5"><Label htmlFor="finance-from">From (Dhaka time)</Label><Input id="finance-from" name="from" type="date" className="bg-white" /></div>
-        <div className="grid gap-1.5"><Label htmlFor="finance-to">Through (Dhaka time)</Label><Input id="finance-to" name="to" type="date" className="bg-white" /></div>
+        <div className="grid min-w-0 gap-1.5"><Label htmlFor="finance-from">From (Dhaka time)</Label><Input id="finance-from" name="from" type="date" className="h-9" /></div>
+        <div className="grid min-w-0 gap-1.5"><Label htmlFor="finance-to">Through (Dhaka time)</Label><Input id="finance-to" name="to" type="date" className="h-9" /></div>
         <div className="flex flex-wrap items-end gap-2">
           <Button type="submit" className={primary}>Apply filters</Button>
           <Button type="button" variant="ghost" onClick={clearFilters}>Clear</Button>
         </div>
       </form>
       {exportError && <p role="alert" className="mb-3 text-sm text-red-800">{exportError}</p>}
-      {totals && <dl aria-label="Totals for matching transactions" className={`admin-totals mb-5 grid gap-2 ${kind === "payments" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
-        <div className="rounded-xl border border-neutral-200 p-3"><dt className="text-xs text-neutral-500">Matching records</dt><dd className="mt-1 text-lg font-bold tabular-nums">{integer.format(totals.count)}</dd></div>
-        <div className="rounded-xl border border-neutral-200 p-3"><dt className="text-xs text-neutral-500">Total amount</dt><dd className="mt-1 break-all text-lg font-bold tabular-nums">{money.format(totals.amount as `${number}`)}</dd></div>
-        <div className="rounded-xl border border-neutral-200 p-3"><dt className="text-xs text-neutral-500">{financeKinds[kind].totalLabel}</dt><dd className="mt-1 break-all text-lg font-bold tabular-nums">{money.format(totals.contributed as `${number}`)}</dd></div>
-        {kind === "payments" && <div className="rounded-xl border border-neutral-200 p-3"><dt className="text-xs text-neutral-500">Needs review</dt><dd className="mt-1 text-lg font-bold tabular-nums">{integer.format(totals.needsReview ?? 0)}</dd></div>}
+      {totals && <dl aria-label="Totals for matching transactions" className={`mb-5 grid gap-2 ${kind === "payments" ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3"><dt className="text-xs text-neutral-500">Matching records</dt><dd className="mt-1 text-lg font-bold tabular-nums">{integer.format(totals.count)}</dd></div>
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3"><dt className="text-xs text-neutral-500">Total amount</dt><dd className="mt-1 break-all text-lg font-bold tabular-nums">{money.format(totals.amount as `${number}`)}</dd></div>
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3"><dt className="text-xs text-neutral-500">{financeKinds[kind].totalLabel}</dt><dd className="mt-1 break-all text-lg font-bold tabular-nums">{money.format(totals.contributed as `${number}`)}</dd></div>
+        {kind === "payments" && <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3"><dt className="text-xs text-neutral-500">Needs review</dt><dd className="mt-1 text-lg font-bold tabular-nums">{integer.format(totals.needsReview ?? 0)}</dd></div>}
       </dl>}
       {!result.data ? <LoadState {...result} /> : result.data.rows.length ? (
         <ul>{result.data.rows.map((row) => <TransactionRow key={row.id} row={row} kind={kind} path={path} />)}</ul>
@@ -544,7 +535,7 @@ function WithdrawalApproval({ row, onApproved }: { row: OwnerWithdrawal; onAppro
     }
   }
 
-  return <form onSubmit={approve} className="grid items-end gap-3 rounded-xl bg-[#faf9f5] p-3 sm:flex">
+  return <form onSubmit={approve} className="grid items-end gap-3 rounded-xl bg-neutral-50 p-3 sm:flex">
     {!row.simulated && <div className="grid flex-1 gap-2">
       <Label htmlFor={`payout-reference-${row.id}`}>Transfer reference</Label>
       <Input id={`payout-reference-${row.id}`} value={reference} required maxLength={100} disabled={busy}
@@ -573,7 +564,7 @@ function OwnerWithdrawals() {
       {notice && <p role="status" className="mb-3 text-sm text-emerald-800">{notice}</p>}
       {!result.data ? <LoadState {...result} /> : result.data.rows.length ? (
         <ul className="grid gap-3">
-          {result.data.rows.map(row => <li key={row.id} className="grid gap-3 rounded-xl border border-[#e8e6df] p-4">
+          {result.data.rows.map(row => <li key={row.id} className="grid gap-3 rounded-xl border border-neutral-200 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <Link href={`/admin/creators/${row.creatorId}`} className="break-words font-semibold underline-offset-4 hover:underline">{row.creator}</Link>
@@ -632,7 +623,7 @@ function Timeline({ events }: { events: (AdminEvent | AuditEvent | CreatorTimeli
   return events.length ? <ul className="divide-y divide-neutral-100">
     {events.map((event) => (
       <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 py-3.5 text-sm" key={event.id}>
-        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-[#f1efe6] text-[#605b4a]">
+        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-neutral-100 text-neutral-700">
           {event.action.startsWith("test.") ? <ReceiptText className="size-4" /> :
             "actor" in event && (!("source" in event) || event.source === "owner") ? <Shield className="size-4" /> : <Activity className="size-4" />}
         </span>
@@ -835,24 +826,24 @@ function ManagedProfileForm({ id, profile, reload, saved }: {
         <div className="grid gap-2">
           <Label htmlFor="managed-bio">Bio</Label>
           <Textarea id="managed-bio" maxLength={300} rows={2} aria-describedby="managed-bio-count" value={bio} onChange={(event) => setBio(event.target.value)} />
-          <p id="managed-bio-count" className="text-right text-xs text-[var(--admin-muted)]">{bio.length} / 300</p>
+          <p id="managed-bio-count" className="text-right text-xs text-(--muted)">{bio.length} / 300</p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="managed-about">About</Label>
           <Textarea id="managed-about" maxLength={2000} rows={5} value={about} aria-describedby="managed-about-count"
             onChange={(event) => setAbout(event.target.value)} />
-          <p id="managed-about-count" className="text-right text-xs text-[var(--admin-muted)]">{about.length} / 2000</p>
+          <p id="managed-about-count" className="text-right text-xs text-(--muted)">{about.length} / 2000</p>
         </div>
-        <div className="grid gap-3 rounded-xl border border-[#eeeae0] bg-[#faf9f5] p-3.5">
+        <div className="grid gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eee9d8] text-sm font-semibold text-[#554a2f]">
+            <div className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-(--yellow-soft) text-sm font-semibold text-(--ink)">
               {initials(fullName)}
               {uploaded && photo && <Image src={photo} fill sizes="44px" unoptimized alt="Creator photo preview" className="object-cover" />}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Label htmlFor="managed-photo-upload" className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#deddd4] bg-white px-3">
+              <Label htmlFor="managed-photo-upload" className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3">
                 <Upload aria-hidden="true" className="size-4" />{preparing ? "Preparing…" : "Upload photo"}
-                <Input id="managed-photo-upload" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                <input id="managed-photo-upload" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
                   onChange={(event) => {
                     const file = event.currentTarget.files?.[0];
                     event.currentTarget.value = "";
@@ -926,15 +917,15 @@ function CreatorDetails({ id }: { id: number }) {
     }
   }
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <Button variant="outline" className={`${outlined} w-fit`} nativeButton={false} render={<Link href="/admin/creators" />}><ArrowLeft aria-hidden="true" /> All creators</Button>
       {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
       {!data ? <LoadState {...result} /> : (
         <>
-          <Card className="admin-surface rounded-2xl py-4 ring-0 sm:py-5">
+          <Card className="landing-metal-rim dashboard-metal-subtle rounded-3xl py-4 shadow-sm ring-0 sm:py-5">
             <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
-                <AdminCreatorAvatar creator={data.creator} size={48} className="size-12 bg-[#eee9d8] text-[#554a2f]" />
+                <AdminCreatorAvatar creator={data.creator} size={48} className="size-12 bg-(--yellow-soft) text-(--ink)" />
                 <div className="min-w-0">
                   <h2 className="break-words text-lg font-semibold tracking-tight">{data.creator.fullName}</h2>
                   <p className="break-all text-sm text-neutral-600">@{data.creator.username} · {data.creator.email}</p>
@@ -949,7 +940,7 @@ function CreatorDetails({ id }: { id: number }) {
                 onClick={() => setTab(label)}>{label}</Button>
             ))}
           </nav>
-          {tab === "Profile" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          {tab === "Profile" && <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <ManagedProfile id={id} saved={() => {
               setNotice("Creator profile saved.");
               result.retry();
@@ -1105,7 +1096,7 @@ function ServiceStatus({ name, check, icon, uptime }: { name: string; check: Ser
   return (
     <Panel title={name} icon={icon}>
       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${tone[check.status]}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{labels[check.status]}</span>
-      <dl className="mt-4 space-y-3 border-t border-[#eeeae0] pt-3 text-sm">
+      <dl className="mt-4 space-y-3 border-t border-neutral-200 pt-3 text-sm">
         <div><dt className="text-xs text-neutral-500">Checked</dt><dd>{displayDate(check.checkedAt)}</dd></div>
         <div><dt className="text-xs text-neutral-500">Last successful check</dt><dd>{check.lastSuccessAt ? displayDate(check.lastSuccessAt) : "None recorded"}</dd></div>
         {check.failingSince && <div><dt className="text-xs text-neutral-500">Failing since</dt><dd>{displayDate(check.failingSince)}</dd></div>}
@@ -1225,15 +1216,23 @@ function SystemOperations() {
   );
 }
 
-function Brand({ showConsole = false }: { showConsole?: boolean }) {
+function OwnerBrand() {
   return (
-    <div className="flex items-center gap-3">
-      <Image src="/poysha-logo.png" width={40} height={40} alt="" className="size-10 shrink-0 rounded-xl" />
-      <div>
-        <span className="block text-lg leading-tight font-bold tracking-tight">Poysha</span>
-        {showConsole && <span className="block text-xs text-[#bbc0b1]">Owner console</span>}
+    <Link href="/admin" className="flex w-fit items-center gap-2.5 rounded-lg" aria-label="Poysha owner console">
+      <Image src="/poysha-logo.png" width={34} height={34} alt="" className="size-[34px] shrink-0 rounded-lg" />
+      <span className="text-[21px] font-extrabold tracking-tight">Poysha<span className="text-[#a68a00]">.</span></span>
+    </Link>
+  );
+}
+
+function OwnerAuthLayout({ children }: { children: ReactNode }) {
+  return (
+    <main className="auth-page">
+      <div className="auth-header"><OwnerBrand /></div>
+      <div className="auth-card-wrap">
+        <div className="auth-card landing-metal-rim">{children}</div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -1278,37 +1277,27 @@ function OwnerSignIn({ signedIn }: { signedIn: (owner: Owner) => void }) {
     }
   }
   return (
-    <main className="admin-signin grid min-h-svh place-items-center px-4 py-8 sm:px-6">
-      <Card className="admin-surface grid w-full max-w-[920px] gap-0 rounded-3xl p-0 ring-0 md:grid-cols-2">
-        <div className="admin-masthead hidden min-h-[510px] flex-col justify-between p-9 md:flex lg:p-11">
-          <Brand showConsole />
-          <div className="max-w-xs">
-            <span className="mb-5 grid size-12 place-items-center rounded-xl border border-[#e8d38850] bg-[#f4d3531a] text-[#ffdc44]"><ShieldCheck aria-hidden="true" className="size-6" /></span>
-            <p className="text-4xl leading-tight font-semibold tracking-tight">Poysha owner console</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#cbd0c1]">Manage creators, payments, and platform operations.</p>
-          </div>
-        </div>
-        <section className="grid content-center px-6 py-8 sm:px-10 md:py-10 lg:px-12" aria-labelledby="owner-signin-heading">
-          <div className="mb-8 md:hidden"><Brand /></div>
-          <h1 id="owner-signin-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">Owner sign-in</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--admin-muted)]">Use your owner credentials and authenticator code.</p>
-          <form method="post" className="mt-7 grid gap-4" onSubmit={submit}>
-            <div className="grid gap-2"><Label htmlFor="owner-email">Email</Label><Input id="owner-email" name="email" type="email" autoComplete="username" maxLength={255} className="h-11" required /></div>
-            <div className="grid gap-2"><Label htmlFor="owner-password">Password</Label><Input id="owner-password" name="password" type="password" autoComplete="current-password" className="h-11" required /></div>
-            <div className="grid gap-2">
-              <Label htmlFor="owner-code">Authenticator code</Label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#77796b]" aria-hidden="true" />
-                <Input id="owner-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
-                  placeholder="6-digit code" className="h-11 pl-9 tabular-nums" required />
-              </div>
-            </div>
-            {error && <p role="alert" className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-            <Button type="submit" disabled={busy} className="admin-accent mt-2 h-11 justify-between px-4 font-semibold">{busy ? "Signing in…" : "Sign in"}<ArrowRight aria-hidden="true" /></Button>
-          </form>
-        </section>
-      </Card>
-    </main>
+    <OwnerAuthLayout>
+      <h1>Owner sign-in</h1>
+      <p>Use your owner credentials and authenticator code.</p>
+      <form method="post" onSubmit={submit}>
+        <label>
+          Email
+          <input name="email" type="email" autoComplete="username" maxLength={255} required />
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" autoComplete="current-password" required />
+        </label>
+        <label>
+          Authenticator code
+          <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
+            placeholder="6-digit code" className="tabular-nums" required />
+        </label>
+        {error && <div role="alert" className="auth-error">{error}</div>}
+        <button type="submit" disabled={busy} className="auth-submit landing-metal-rim">{busy ? "Signing in…" : "Sign in"}</button>
+      </form>
+    </OwnerAuthLayout>
   );
 }
 
@@ -1347,78 +1336,71 @@ export function AdminConsole({ section = "Overview", creatorId }: { section?: Se
   if (owner === null) return <OwnerSignIn signedIn={(data) => {
     setError(""); setOwner(data);
   }} />;
-  if (!owner) return <main className="grid min-h-svh place-items-center p-4"><div className="admin-surface grid w-full max-w-md gap-5 rounded-2xl p-6">
-    <Brand />
-    <LoadState error={error} retry={() => {
-      setError(""); setVersion((value) => value + 1);
-    }} />
-    {error && section === "System health" && <LivenessFallback />}
-  </div></main>;
+  if (!owner) return (
+    <OwnerAuthLayout>
+      <h1>Owner console</h1>
+      <div className="mt-5">
+        <LoadState error={error} retry={() => {
+          setError(""); setVersion((value) => value + 1);
+        }} />
+      </div>
+      {error && section === "System health" && <LivenessFallback />}
+    </OwnerAuthLayout>
+  );
 
-  const SectionIcon = navigation.find(({ label }) => label === section)?.Icon ?? ChartNoAxesCombined;
   return (
-    <div className="min-h-svh lg:grid lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[246px_minmax(0,1fr)]">
+    <div className="min-h-svh lg:grid lg:grid-cols-[270px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       <a href="#owner-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">Skip to content</a>
-      <aside className="admin-rail px-4 pt-4 pb-3 lg:sticky lg:top-0 lg:h-svh lg:overflow-y-auto lg:px-4 lg:pt-7">
-        <div className="px-1 lg:px-3"><Brand showConsole /></div>
-        <nav aria-label="Owner console" className="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:mt-10 lg:grid-cols-1 lg:gap-1.5">
+      <header className="border-b border-neutral-200 bg-white lg:sticky lg:top-0 lg:z-10 lg:col-start-2 lg:row-start-1 lg:bg-white/95 lg:backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-8 lg:px-10">
+          <div className="lg:hidden"><OwnerBrand /></div>
+          <div aria-label="Current location" className="hidden min-w-0 items-center gap-2 text-sm lg:flex">
+            <span className="text-(--muted)">Owner console</span>
+            <ChevronRight aria-hidden="true" className="size-3.5 text-neutral-400" />
+            <span className="font-semibold">{section}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="hidden min-w-0 items-center gap-2.5 sm:flex">
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-(--yellow) text-xs font-bold">{initials(owner.fullName)}</span>
+              <span className="max-w-48 truncate text-sm text-(--muted)">{owner.fullName}</span>
+            </div>
+            <Button variant="outline" className={outlined} disabled={signingOut} onClick={() => void logout()}><LogOut aria-hidden="true" /> {signingOut ? "Signing out…" : "Sign out"}</Button>
+          </div>
+        </div>
+      </header>
+      <aside className="px-4 pt-4 sm:px-8 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:h-svh lg:overflow-y-auto lg:border-r lg:border-neutral-200 lg:bg-white lg:px-4 lg:pt-0 lg:pb-4">
+        <div className="hidden h-16 items-center px-2 lg:flex"><OwnerBrand /></div>
+        <nav aria-label="Owner console" className="grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 bg-white p-1 min-[360px]:grid-cols-3 sm:grid-cols-4 lg:mt-9 lg:grid-cols-1 lg:border-0 lg:p-0">
           {navigation.map(({ label, href, Icon }, index) => (
             <div key={label} className="min-w-0">
-              {(index === 0 || label === "Platform controls") && <p className={`hidden px-3 pb-2 text-[11px] font-semibold tracking-[.12em] text-[#a6ad9e] uppercase lg:block ${index !== 0 ? "mt-4" : ""}`}>
-                {index === 0 ? "Workspace" : "Administration"}
-              </p>}
-              <Button variant="ghost" aria-current={section === label ? "page" : undefined}
-                className="h-full min-h-10 w-full justify-center gap-1.5 px-1.5 text-center text-xs whitespace-normal sm:px-2 lg:h-11 lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm"
-                nativeButton={false} render={<Link href={href} />}>
-                <Icon className="hidden size-4 sm:block" aria-hidden="true" /><span>{label}</span>
-              </Button>
+              {(index === 0 || label === "Platform controls") && (
+                <p className={`hidden px-3 pb-2 text-xs font-bold uppercase tracking-wider text-(--muted) lg:block ${index !== 0 ? "mt-5" : ""}`}>
+                  {index === 0 ? "Owner console" : "Administration"}
+                </p>
+              )}
+              <Link href={href} aria-current={section === label ? "page" : undefined}
+                className={`dashboard-nav-link flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium leading-tight transition-colors lg:gap-3 lg:px-3 ${section === label ? "landing-metal-rim dashboard-metal-subtle" : "text-neutral-700 hover:bg-neutral-50 hover:text-(--ink)"}`}>
+                <Icon className="size-4 shrink-0 lg:size-[18px]" strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
+              </Link>
             </div>
           ))}
         </nav>
       </aside>
-      <div className="admin-workspace min-w-0">
-        <header className="border-b border-[#e8e6df] bg-white">
-          <div className="mx-auto flex min-h-[62px] max-w-[1550px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-7 lg:px-9">
-            <div aria-label="Current location" className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden text-[var(--admin-muted)] sm:inline">Owner console</span>
-              <ChevronRight aria-hidden="true" className="hidden size-3.5 text-[#85887d] sm:block" />
-              <span className="font-semibold">{section}</span>
-            </div>
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <div className="hidden min-w-0 items-center gap-2.5 sm:flex">
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-[#eee9d8] text-xs font-semibold text-[#554a2f]">{initials(owner.fullName)}</span>
-                <span className="max-w-48 truncate text-sm font-medium">{owner.fullName}</span>
-              </div>
-              <Button variant="outline" className={outlined} disabled={signingOut} onClick={() => void logout()}><LogOut aria-hidden="true" /> {signingOut ? "Signing out…" : "Sign out"}</Button>
-            </div>
-          </div>
-        </header>
-        <main id="owner-content" tabIndex={-1} className="mx-auto grid w-full min-w-0 max-w-[1550px] grid-cols-[minmax(0,1fr)] content-start gap-5 px-4 pt-5 pb-10 sm:px-7 sm:pt-7 lg:gap-6 lg:px-9 lg:pt-8" aria-labelledby="owner-section-title">
-          {section === "Overview" ? <h1 id="owner-section-title" className="sr-only">Overview</h1> : (
-            <div className="flex min-w-0 items-start gap-3 py-1 sm:gap-4">
-              <span className="admin-surface grid size-10 shrink-0 place-items-center rounded-xl text-[#5b634f] sm:size-12"><SectionIcon aria-hidden="true" className="size-5" /></span>
-              <div className="min-w-0">
-                <h1 id="owner-section-title" className="text-3xl font-semibold tracking-[-.045em] sm:text-4xl">
-                  {section}
-                </h1>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--admin-muted)]">
-                  {sectionDescriptions[section]}
-                </p>
-              </div>
-            </div>
-          )}
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-          {section === "Overview" && <Overview />}
-          {section === "Creators" && (creatorId !== undefined
-            ? <CreatorDetails key={creatorId} id={creatorId} />
-            : <Creators />)}
-          {section === "Finance" && <Finance />}
-          {section === "Withdrawals" && <OwnerWithdrawals />}
-          {section === "Audit log" && <Audit />}
-          {section === "Platform controls" && <Platform />}
-          {section === "System health" && <SystemOperations />}
-        </main>
-      </div>
+      <main id="owner-content" tabIndex={-1}
+        className="admin-workspace mx-auto grid w-full min-w-0 max-w-[1440px] grid-cols-[minmax(0,1fr)] content-start gap-5 px-4 pt-6 pb-10 sm:px-8 sm:pt-10 lg:col-start-2 lg:row-start-2 lg:gap-6 lg:px-10"
+        aria-labelledby="owner-section-title">
+          {section !== "Overview" && <SectionHeading section={section} />}
+        {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+        {section === "Overview" && <Overview />}
+        {section === "Creators" && (creatorId !== undefined
+          ? <CreatorDetails key={creatorId} id={creatorId} />
+          : <Creators />)}
+        {section === "Finance" && <Finance />}
+        {section === "Withdrawals" && <OwnerWithdrawals />}
+        {section === "Audit log" && <Audit />}
+        {section === "Platform controls" && <Platform />}
+        {section === "System health" && <SystemOperations />}
+      </main>
     </div>
   );
 }

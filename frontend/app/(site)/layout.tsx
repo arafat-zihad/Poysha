@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@chokh/next";
+import { BrandFont } from "@/src/components/layout/brand-font";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -18,10 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased" data-scroll-behavior="smooth">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- This App Router root layout loads the font across the public site. */}
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+        <BrandFont />
       </head>
       <body className="min-h-full flex flex-col">
         {children}

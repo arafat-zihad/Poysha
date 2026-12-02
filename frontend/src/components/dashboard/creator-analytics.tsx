@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ViewsChart } from "@/src/components/analytics/views-chart";
 import {
   getCreatorAnalytics,
   type AnalyticsComparison,
@@ -14,14 +15,8 @@ import {
 
 const numberFormat = new Intl.NumberFormat("en-BD");
 const percentFormat = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "Asia/Dhaka",
-});
 const countryNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 const cardStyle = "min-w-0 gap-0 rounded-2xl bg-white py-0 text-slate-900 shadow-sm ring-1 ring-slate-200";
-const chartPlaceholder = "mt-7 h-[168px] sm:h-[216px]";
 
 function Skeleton({ className }: { className: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded bg-slate-100 motion-reduce:animate-none ${className}`} />;
@@ -57,112 +52,6 @@ function Metric({ value, label }: { value: number | null | undefined; label: Rea
       )}
       <div className="mt-1 flex items-center gap-2 text-sm text-slate-600">{label}</div>
     </div>
-  );
-}
-
-function ViewsChart({ points }: { points: AnalyticsData["series"] | undefined }) {
-  const gradientId = useId();
-  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
-  const [focusedDay, setFocusedDay] = useState<number | null>(null);
-  const [tappedDay, setTappedDay] = useState<number | null>(null);
-  if (points === undefined) return <Skeleton className={chartPlaceholder} />;
-  if (points === null) return <div className={`grid place-items-center ${chartPlaceholder}`}><Empty unavailable>Chart unavailable.</Empty></div>;
-  if (points.every(({ views }) => views === 0)) {
-    return <div className={`grid place-items-center ${chartPlaceholder}`}><Empty>No data yet. Views will appear here as people visit your page.</Empty></div>;
-  }
-
-  const peak = Math.max(...points.map(({ views }) => views));
-  const coordinates = points.map(({ views }, index) => ({
-    x: (index / Math.max(points.length - 1, 1)) * 100,
-    y: (1 - views / peak) * 100,
-  }));
-  const line = coordinates.map(({ x, y }) => `${x},${y}`).join(" ");
-  const labels = coordinates.map(({ x, y }, index) => ({
-    x, y,
-    date: dateFormat.format(points[index].start),
-    views: points[index].views,
-  }));
-  const activeDay = hoveredDay ?? focusedDay ?? tappedDay;
-  const active = activeDay === null ? undefined : labels[activeDay];
-
-  return (
-    <figure className="mt-7">
-      <figcaption className="sr-only">Daily page views over the last seven days</figcaption>
-      <div className="relative h-36 sm:h-48">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-          {Array.from({ length: 5 }, (_, index) => <div key={index} className="border-t border-dashed border-slate-100" />)}
-        </div>
-        <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id={gradientId} x2="0" y2="1">
-              <stop stopColor="#52525b" stopOpacity=".16" />
-              <stop offset="1" stopColor="#52525b" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <polygon points={`0,100 ${line} 100,100`} fill={`url(#${gradientId})`} />
-          <polyline points={line} fill="none" stroke="#52525b" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        {active && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 border-l border-dashed border-zinc-600"
-            style={{ left: `${active.x}%` }} />
-        )}
-        {labels.map(({ x, y, date }) => (
-          <span key={date} aria-hidden="true"
-            className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-500/70"
-            style={{ left: `${x}%`, top: `${y}%` }} />
-        ))}
-        <div className="absolute inset-0 flex" onPointerLeave={() => setHoveredDay(null)}>
-          {labels.map(({ date, views }, index) => (
-            <button
-              key={date}
-              type="button"
-              aria-label={`${date}, ${numberFormat.format(views)} ${views === 1 ? "view" : "views"}`}
-              className="min-w-0 flex-1 appearance-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-400 first:flex-[0.5] last:flex-[0.5]"
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") setHoveredDay(index);
-              }}
-              onClick={(event) => {
-                if (event.detail === 0 || hoveredDay === null) {
-                  setTappedDay((day) => day === index ? null : index);
-                }
-              }}
-              onFocus={(event) => {
-                if (event.currentTarget.matches(":focus-visible")) setFocusedDay(index);
-              }}
-              onBlur={() => setFocusedDay(null)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setHoveredDay(null);
-                  setFocusedDay(null);
-                  setTappedDay(null);
-                }
-              }}
-            />
-          ))}
-        </div>
-        {active && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <span className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-600 ring-2 ring-white"
-              style={{ left: `${active.x}%`, top: `${active.y}%` }} />
-            <Card className="absolute w-max max-w-full gap-0 rounded-xl border border-slate-100 bg-white px-3 pb-3 pt-2.5 shadow-lg ring-0"
-              style={{
-                left: active.x > 65 ? undefined : `calc(${active.x}% + 10px)`,
-                right: active.x > 65 ? `calc(${100 - active.x}% + 10px)` : undefined,
-                top: `clamp(0px, calc(${active.y}% - 90px), calc(100% - 74px))`,
-              }}>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{active.date}</p>
-              <p className="mt-2 text-sm font-extrabold text-slate-950">Views: {numberFormat.format(active.views)}</p>
-            </Card>
-          </div>
-        )}
-      </div>
-      <div aria-hidden="true" className="relative mt-2 h-4 text-[10px] font-semibold text-slate-500 sm:text-xs">
-        {labels.slice(1).map(({ x, date }, index) => (
-          <span key={date} className={`absolute whitespace-nowrap ${index % 2 === 0 && index !== labels.length - 2 ? "hidden sm:block" : ""} -translate-x-1/2 last:-translate-x-full sm:last:-translate-x-1/2`}
-            style={{ left: `${x}%` }}>{date}</span>
-        ))}
-      </div>
-    </figure>
   );
 }
 
@@ -430,7 +319,8 @@ export function CreatorAnalytics({ username }: { username: string }) {
                   </span>
                 )}
               </div>
-              <ViewsChart points={data?.series} />
+              <ViewsChart points={data?.series} days={7} className="mt-7"
+                emptyMessage="No data yet. Views will appear here as people visit your page." />
             </Card>
             <Card className={cardStyle}>
               <header className="border-b border-slate-100 px-5 py-5">
