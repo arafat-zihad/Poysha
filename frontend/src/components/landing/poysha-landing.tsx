@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { Avatar } from "@base-ui/react/avatar";
 import { Heart, Link2, Mic, Minus, Palette, PenLine, Plus, Share2, Video, Wallet, Zap } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -70,7 +71,7 @@ export function PoyshaLanding() {
       <nav className="site-nav">
         <div className="nav-inner">
           <Link href="/" className="brand" aria-label="Poysha home">
-            <img className="brand-mark" src="/poysha-logo.png" alt="" />
+            <Image className="brand-mark" src="/poysha-logo.png" alt="" width={34} height={34} />
             <span>Poysha</span>
           </Link>
           <div className="nav-actions">
@@ -243,7 +244,7 @@ export function PoyshaLanding() {
 
       <footer className="site-footer">
         <div className="footer-main">
-          <Link href="/" className="footer-brand"><img className="brand-mark" src="/poysha-logo.png" alt="" /><span>Poysha</span></Link>
+          <Link href="/" className="footer-brand"><Image className="brand-mark" src="/poysha-logo.png" alt="" width={34} height={34} /><span>Poysha</span></Link>
           <div><Link href="/login">Log in</Link><Link href="/register">Sign up</Link></div>
         </div>
         <div className="footer-bottom"><span>© 2026 Poysha</span><span>Made for Bangladeshi creators</span></div>

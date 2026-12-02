@@ -1,6 +1,12 @@
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001"
-).replace(/\/+$/, "");
+function apiUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (configuredUrl !== undefined) return configuredUrl.replace(/\/+$/, "");
+  if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
+      window.location.hostname === "127.0.0.1") {
+    return "http://127.0.0.1:5001";
+  }
+  return "http://localhost:5001";
+}
 
 type ApiResponse<T> = {
   message: string;
@@ -21,7 +27,7 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
   }
 
   try {
-    return await fetch(`${API_URL}${path}`, {
+    return await fetch(`${apiUrl()}${path}`, {
       ...init,
       credentials: "include",
       headers,
@@ -45,7 +51,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<ApiR
     throw new ApiError(
       response.ok
         ? "The server returned an invalid response."
-        : `The API returned an unexpected response (${response.status}). Check that the Poysha backend is running.`,
+        : `Poysha returned an unexpected response (${response.status}). Please try again shortly.`,
       response.status,
     );
   }

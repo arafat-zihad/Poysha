@@ -26,7 +26,14 @@ async function allowAuthAttempt(scope, identity, limit, seconds) {
 function limitAuthAttempts(scope, limit, seconds) {
   return async (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
-    if (await allowAuthAttempt(scope, req.ip, limit, seconds)) return next();
+    let allowed;
+    try {
+      allowed = await allowAuthAttempt(scope, req.ip, limit, seconds);
+    } catch (error) {
+      console.error("Authentication rate limiter unavailable:", error.cause?.code ?? error.code ?? error.name);
+      return res.status(503).json({ message: "Authentication is temporarily unavailable. Please try again shortly." });
+    }
+    if (allowed) return next();
     return res.status(429).set("Retry-After", String(seconds))
       .json({ message: "Too many attempts. Please try again shortly." });
   };

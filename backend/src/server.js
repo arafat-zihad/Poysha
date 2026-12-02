@@ -42,9 +42,18 @@ try {
   throw new Error("FRONTEND_URL must be a valid HTTP or HTTPS URL.");
 }
 
+const allowedOrigins = [frontendOrigin];
+if (process.env.NODE_ENV !== "production") {
+  const localFrontend = new URL(frontendOrigin);
+  if (["localhost", "127.0.0.1"].includes(localFrontend.hostname)) {
+    localFrontend.hostname = localFrontend.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    allowedOrigins.push(localFrontend.origin);
+  }
+}
+
 app.use(
   cors({
-    origin: frontendOrigin,
+    origin: allowedOrigins,
     credentials: true,
   }),
 );
@@ -71,6 +80,21 @@ app.get("/", (req, res) => {
   res.json({
     message: "Poysha API is running!",
   });
+});
+
+app.use((error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "The request body contains invalid JSON." });
+  }
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ message: "The request body is too large." });
+  }
+  if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ message: "The server could not process the request." });
+  }
+  console.error("Unhandled API error:", error.cause?.code ?? error.code ?? error.name);
+  return res.status(500).json({ message: "Something went wrong. Please try again." });
 });
 
 const PORT = process.env.PORT || 5001;

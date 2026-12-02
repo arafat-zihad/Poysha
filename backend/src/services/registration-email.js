@@ -42,12 +42,11 @@ async function requestRegistrationEmail(req, res) {
 
   // The same delivery flow applies to existing accounts and new addresses.
   const accepted = () => res.status(202).json({ message: "Check your email for a registration code.", data: null });
-  if (!await allowAuthAttempt("registration-address", email, 1, 60)) return accepted();
-
-  const code = jwt.sign({}, registrationKey(), {
-    algorithm: "HS256", subject: email, audience, jwtid: randomUUID(), expiresIn: "15m",
-  });
   try {
+    if (!await allowAuthAttempt("registration-address", email, 1, 60)) return accepted();
+    const code = jwt.sign({}, registrationKey(), {
+      algorithm: "HS256", subject: email, audience, jwtid: randomUUID(), expiresIn: "15m",
+    });
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -63,7 +62,8 @@ async function requestRegistrationEmail(req, res) {
       return res.status(503).json({ message: "Could not send registration email. Please try again shortly." });
     }
     return accepted();
-  } catch {
+  } catch (error) {
+    console.error("Registration email unavailable:", error.cause?.code ?? error.code ?? error.name);
     return res.status(503).json({ message: "Could not send registration email. Please try again shortly." });
   }
 }
