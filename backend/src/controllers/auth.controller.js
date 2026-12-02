@@ -4,11 +4,11 @@ const { and, eq, lte, sql } = require("drizzle-orm");
 
 const { db } = require("../config/db");
 const { reservedUsernames } = require("../config/reserved-usernames");
+const { isFrontendRequest } = require("../middleware/frontend-origin");
 const { maintenanceMessage, readControls, registrationsMessage } = require("../services/platform-controls");
 const { users, creatorProfiles, accountActivity, revokedCreatorSessions } = require("../db/schema");
 const { profileRevision } = require("../services/creator-profile");
 const { readSession, sessionCookieOptions, setSessionCookie } = require("../services/creator-session");
-const { normalizeRegistrationEmail, verifiedRegistrationEmail } = require("../services/registration-email");
 
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 
@@ -17,7 +17,7 @@ const register = async (req, res) => {
     if (!req.platformControls.registrationsOpen) {
       return res.status(503).json({ message: registrationsMessage });
     }
-    const { fullName, email, username, password, verificationCode } = req.body ?? {};
+    const { fullName, email, username, password } = req.body ?? {};
 
     if (
       typeof fullName !== "string" ||
@@ -35,7 +35,7 @@ const register = async (req, res) => {
     }
 
     const normalizedName = fullName.trim();
-    const normalizedEmail = normalizeRegistrationEmail(email);
+    const normalizedEmail = email.trim().toLowerCase();
     const normalizedUsername = username.trim().toLowerCase();
 
     if (normalizedName.length > 100) {
@@ -44,12 +44,8 @@ const register = async (req, res) => {
       });
     }
 
-    if (!normalizedEmail) {
+    if (normalizedEmail.length > 255 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(normalizedEmail)) {
       return res.status(400).json({ message: "Please provide a valid email address." });
-    }
-
-    if (!verifiedRegistrationEmail(normalizedEmail, verificationCode)) {
-      return res.status(400).json({ message: "Enter the valid registration code sent to your email." });
     }
 
     if (!/^[a-zA-Z0-9_]{1,30}$/.test(normalizedUsername)) {
@@ -274,7 +270,7 @@ const getMe = async (req, res) => {
 };
 
 const logout = async (req, res) => {
-  if (req.get("origin") !== new URL(process.env.FRONTEND_URL).origin) {
+  if (!isFrontendRequest(req)) {
     return res.status(403).json({ message: "This request did not come from Poysha." });
   }
   let session;

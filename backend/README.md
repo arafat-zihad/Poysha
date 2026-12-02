@@ -12,16 +12,13 @@ The API listens on port `5001` by default. `FRONTEND_URL` must be the frontend's
 
 The frontend defaults to `http://localhost:5001` for API requests. For another API host, set `NEXT_PUBLIC_API_URL` in the frontend's `.env.local` file.
 
-For public registration, set `RESEND_API_KEY` and `REGISTRATION_EMAIL_FROM` to a sending key and an address on a verified domain. New creators must enter the code delivered to their mailbox before an account is created. Existing creator accounts can still sign in. [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email)
-
 Auth attempt limits are shared across API instances using PostgreSQL. If Express runs behind a reverse proxy, set `TRUSTED_PROXY_CIDRS` to the exact proxy IPs or networks you operate and ensure the edge overwrites client forwarding headers. Leave it empty for direct traffic.
 
 Remote PostgreSQL hosts require certificate and hostname verification. Set `DB_TLS_CA_FILE` to an absolute path for the CA certificate and use the hostname from the database certificate in `DB_HOST`. Local Unix sockets and loopback hosts can use `DB_TLS_MODE=disable`.
 
 ## Creator endpoints
 
-- `POST /api/auth/register/email` — send a mailbox verification code.
-- `POST /api/auth/register` — create a creator account and profile with a valid `verificationCode`.
+- `POST /api/auth/register` — create a creator account and profile using `fullName`, `email`, `username`, and `password`. Returns an HTTP-only session cookie.
 - `POST /api/auth/login` — log in and receive the HTTP-only session cookie.
 - `POST /api/auth/logout` — revoke the current creator session and clear its cookie.
 - `GET /api/auth/me` — get the authenticated account and creator profile.

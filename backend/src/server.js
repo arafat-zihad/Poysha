@@ -44,12 +44,13 @@ try {
 
 const allowedOrigins = [frontendOrigin];
 if (process.env.NODE_ENV !== "production") {
-  const localFrontend = new URL(frontendOrigin);
-  if (["localhost", "127.0.0.1"].includes(localFrontend.hostname)) {
-    localFrontend.hostname = localFrontend.hostname === "localhost" ? "127.0.0.1" : "localhost";
-    allowedOrigins.push(localFrontend.origin);
+  const alternate = new URL(frontendOrigin);
+  if (["localhost", "127.0.0.1"].includes(alternate.hostname)) {
+    alternate.hostname = alternate.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    allowedOrigins.push(alternate.origin);
   }
 }
+app.locals.frontendOrigins = allowedOrigins;
 
 app.use(
   cors({

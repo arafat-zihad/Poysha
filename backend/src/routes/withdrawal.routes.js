@@ -1,5 +1,6 @@
 const express = require("express");
 const { protect } = require("../middleware/auth.middleware");
+const { isFrontendRequest } = require("../middleware/frontend-origin");
 const { parseWithdrawal, readCreatorWithdrawals, requestWithdrawal } = require("../services/withdrawals");
 
 const router = express.Router();
@@ -13,7 +14,7 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  if (req.get("origin") !== new URL(process.env.FRONTEND_URL).origin) {
+  if (!isFrontendRequest(req)) {
     return res.status(403).json({ message: "This request did not come from Poysha." });
   }
   const input = parseWithdrawal(req.body);

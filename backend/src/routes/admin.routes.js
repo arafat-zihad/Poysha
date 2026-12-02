@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const { randomBytes } = require("node:crypto");
 const { and, desc, eq, gt, inArray, lt, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
+const { isFrontendRequest } = require("../middleware/frontend-origin");
 const {
   accountActivity, adminAuditLogs, adminCredentials, creatorProfiles, platformControls, users,
 } = require("../db/schema");
@@ -29,7 +30,7 @@ const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 router.use((req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   if (req.method === "POST" || req.method === "PATCH") {
-    if (req.get("origin") !== new URL(process.env.FRONTEND_URL).origin) {
+    if (!isFrontendRequest(req)) {
       return res.status(403).json({ message: "This request did not come from Poysha." });
     }
   }

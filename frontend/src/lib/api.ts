@@ -169,19 +169,11 @@ export function getCreatorAnalytics(signal: AbortSignal) {
   return request<CreatorDashboardAnalytics>("/api/creator/analytics", { signal });
 }
 
-export function requestRegistrationEmail(email: string) {
-  return request<null>("/api/auth/register/email", {
-    method: "POST",
-    body: JSON.stringify({ email }),
-  });
-}
-
 export function registerCreator(input: {
   fullName: string;
   email: string;
   username: string;
   password: string;
-  verificationCode: string;
 }) {
   return request<{
     user: Pick<Account, "id" | "fullName" | "email" | "role">;
