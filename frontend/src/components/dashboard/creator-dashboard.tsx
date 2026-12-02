@@ -4,21 +4,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   BarChart3,
   Check,
   ChevronRight,
-  ExternalLink,
+  Copy,
   Home,
   LoaderCircle,
   LogOut,
   Settings,
   Wallet,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -41,6 +41,7 @@ import { CreatorAnalytics } from "./creator-analytics";
 import { CreatorSupporters } from "./creator-supporters";
 import { CreatorWithdrawalsPanel } from "./creator-withdrawals";
 import { useSiteHost } from "@/src/lib/use-site-host";
+import { withdrawalCurrency } from "@/src/lib/withdrawals";
 
 type DashboardSection = "home" | "analytics" | "withdrawals" | "settings";
 type IconType = typeof Home;
@@ -55,22 +56,6 @@ const navigation: {
   { id: "withdrawals", label: "Withdraw", icon: Wallet },
   { id: "settings", label: "Settings", icon: Settings },
 ];
-
-function formatAmount(amount: string | undefined, currency = "BDT") {
-  if (amount === undefined) return "—";
-  const parsedAmount = Number(amount);
-
-  if (!Number.isFinite(parsedAmount)) {
-    return "0";
-  }
-
-  return new Intl.NumberFormat("en-BD", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(parsedAmount);
-}
 
 function ProfileAvatar({
   profile,
@@ -110,27 +95,26 @@ function DashboardNavItem({
   active,
   icon: Icon,
   label,
-  onClick,
+  href,
 }: {
   active?: boolean;
   icon: IconType;
   label: string;
-  onClick: () => void;
+  href: string;
 }) {
   return (
-    <button
-      type="button"
+    <Link
+      href={href}
       aria-current={active ? "page" : undefined}
-      onClick={onClick}
-      className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors ${
+      className={`dashboard-nav-link flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors ${
         active
-          ? "bg-neutral-100 text-neutral-950"
+          ? "landing-metal-rim dashboard-metal-subtle text-neutral-950"
           : "text-slate-600 hover:bg-neutral-50 hover:text-neutral-950"
       }`}
     >
       <Icon className="size-[18px] shrink-0" strokeWidth={1.8} />
       <span>{label}</span>
-    </button>
+    </Link>
   );
 }
 
@@ -158,21 +142,56 @@ function SectionHeading({
 
 export function CreatorDashboard({ username }: { username: string }) {
   const router = useRouter();
-  const [section, setSection] = useState<DashboardSection>("home");
+  const searchParams = useSearchParams();
+  const section = navigation.find(({ id }) => id === searchParams.get("section"))?.id ?? "home";
+  const dashboardPath = `/dashboard/${encodeURIComponent(username)}`;
+  const publicPath = `/${encodeURIComponent(username)}`;
+  const [accountAttempt, setAccountAttempt] = useState(0);
   const [profile, setProfile] = useState<Account | null>(null);
   const [earnings, setEarnings] = useState<EarningsSummary | null>(null);
   const [earningsUnavailable, setEarningsUnavailable] = useState(false);
+  const [earningsAttempt, setEarningsAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState("");
+  const [manualLink, setManualLink] = useState("");
+  const copyDialog = useRef<HTMLDialogElement>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
+  const sectionContent = useRef<HTMLDivElement>(null);
+  const previousSection = useRef(section);
   const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
   const siteHost = useSiteHost();
-  const publicUrl = `${siteHost}/${username}`;
+  const publicUrl = `${siteHost}${publicPath}`;
+  const isCopied = copiedLink === publicUrl;
+
+  function sectionHref(id: DashboardSection) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (id === "home") params.delete("section");
+    else params.set("section", id);
+    return params.size ? `${dashboardPath}?${params}` : dashboardPath;
+  }
+
+  useEffect(() => {
+    if (previousSection.current === section) return;
+    previousSection.current = section;
+    sectionContent.current?.focus({ preventScroll: true });
+  }, [section]);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  useEffect(() => {
+    if (!manualLink) return;
+    const dialog = copyDialog.current;
+    if (!dialog?.open) dialog?.showModal();
+    dialog?.querySelector("input")?.select();
+  }, [manualLink]);
 
   useEffect(() => {
     let isCurrent = true;
+    let isRedirecting = false;
 
     getCurrentAccount()
       .then((accountResult) => {
@@ -184,7 +203,8 @@ export function CreatorDashboard({ username }: { username: string }) {
         }
 
         if (account.username !== username) {
-          router.replace(`/dashboard/${encodeURIComponent(account.username)}`);
+          isRedirecting = true;
+          router.replace(`/dashboard/${encodeURIComponent(account.username)}${window.location.search}`);
           return;
         }
 
@@ -198,6 +218,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             : "Could not load your dashboard.";
 
         if (loadError instanceof ApiError && loadError.status === 401) {
+          isRedirecting = true;
           router.replace("/login");
           return;
         }
@@ -205,13 +226,13 @@ export function CreatorDashboard({ username }: { username: string }) {
         setError(message);
       })
       .finally(() => {
-        if (isCurrent) setIsLoading(false);
+        if (isCurrent && !isRedirecting) setIsLoading(false);
       });
 
     return () => {
       isCurrent = false;
     };
-  }, [router, username]);
+  }, [accountAttempt, router, username]);
 
   const earningsAccountId = section === "home" ? profile?.id : undefined;
   useEffect(() => {
@@ -239,17 +260,18 @@ export function CreatorDashboard({ username }: { username: string }) {
       currentRequest.abort();
       window.removeEventListener("focus", refreshEarnings);
     };
-  }, [earningsAccountId]);
+  }, [earningsAccountId, earningsAttempt]);
 
   async function copyProfileUrl() {
+    const link = new URL(publicPath, window.location.origin).href;
     try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/${encodeURIComponent(username)}`,
-      );
-      setIsCopied(true);
-      window.setTimeout(() => setIsCopied(false), 1800);
+      await navigator.clipboard.writeText(link);
+      setCopiedLink(publicUrl);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopiedLink(""), 2000);
     } catch {
-      setError("Could not copy the profile link. Please copy it manually.");
+      setCopiedLink("");
+      setManualLink(link);
     }
   }
 
@@ -257,20 +279,20 @@ export function CreatorDashboard({ username }: { username: string }) {
     if (!profile) return;
 
     setIsSaving(true);
-    setError("");
+    setSaveError("");
     setNotice("");
 
     try {
       const result = await updateCreatorProfile({ ...changes, profileRevision: profile.profileRevision });
       if (result.data.username && result.data.username !== username) {
-        router.replace(`/dashboard/${encodeURIComponent(result.data.username)}`);
+        router.replace(`/dashboard/${encodeURIComponent(result.data.username)}${window.location.search}`);
       }
       setProfile({ ...profile, ...result.data });
       setNotice("Your profile has been updated.");
-    } catch (saveError) {
-      setError(
-        saveError instanceof Error
-          ? saveError.message
+    } catch (cause) {
+      setSaveError(
+        cause instanceof Error
+          ? cause.message
           : "Could not save your profile.",
       );
     } finally {
@@ -298,7 +320,7 @@ export function CreatorDashboard({ username }: { username: string }) {
   if (isLoading) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#f7f7f8]">
-        <div className="flex items-center gap-3 text-sm text-neutral-500">
+        <div role="status" className="flex items-center gap-3 text-sm text-neutral-500">
           <LoaderCircle className="size-5 animate-spin" />
           <span>Loading your creator dashboard...</span>
         </div>
@@ -317,9 +339,14 @@ export function CreatorDashboard({ username }: { username: string }) {
             <p className="mt-3 text-sm leading-6 text-neutral-500">
               {error || "Please log in and try again."}
             </p>
-            <Button className="mt-6 bg-neutral-950 text-white hover:bg-neutral-800" onClick={() => router.replace("/login")}>
-              Go to login
-            </Button>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <Button className="bg-neutral-950 text-white hover:bg-neutral-800" onClick={() => {
+                setError("");
+                setIsLoading(true);
+                setAccountAttempt((value) => value + 1);
+              }}>Try again</Button>
+              <Link href="/login" className={buttonVariants({ variant: "outline" })}>Go to login</Link>
+            </div>
           </CardContent>
         </Card>
       </main>
@@ -327,6 +354,7 @@ export function CreatorDashboard({ username }: { username: string }) {
   }
 
   const title = navigation.find(({ id }) => id === section)?.label ?? "Home";
+  const visibleError = error || (section === "settings" ? saveError : "");
 
   return (
     <main className="min-h-screen bg-[#f7f7f8] text-neutral-950">
@@ -358,11 +386,7 @@ export function CreatorDashboard({ username }: { username: string }) {
               active={section === id}
               icon={icon}
               label={label}
-              onClick={() => {
-                setSection(id);
-                setError("");
-                setNotice("");
-              }}
+              href={sectionHref(id)}
             />
           ))}
         </nav>
@@ -374,9 +398,8 @@ export function CreatorDashboard({ username }: { username: string }) {
             className="h-11 w-full justify-start gap-3 px-3 text-sm font-medium text-slate-600 hover:bg-neutral-50 hover:text-neutral-950"
             onClick={() => void copyProfileUrl()}
           >
-            {isCopied ? <Check /> : <ExternalLink />}
+            {isCopied ? <Check /> : <Copy />}
             {isCopied ? "Link copied" : "Copy public link"}
-            <ArrowUpRight className="ml-auto size-4" />
           </Button>
           <Button
             variant="ghost"
@@ -391,14 +414,14 @@ export function CreatorDashboard({ username }: { username: string }) {
             )}
             {isLoggingOut ? "Logging out..." : "Log out"}
           </Button>
-          <div className="mt-3 flex items-center gap-3 border-t border-neutral-200 px-2 pt-4">
+          <Link href={sectionHref("settings")} className="mt-3 flex items-center gap-3 border-t border-neutral-200 px-2 pt-4 hover:text-neutral-600" aria-label="Profile settings">
             <ProfileAvatar profile={profile} className="size-10 text-xs" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{profile.fullName}</p>
               <p className="truncate text-xs text-neutral-500">@{profile.username}</p>
             </div>
             <ChevronRight className="size-4 text-neutral-400" />
-          </div>
+          </Link>
         </div>
       </aside>
 
@@ -419,167 +442,187 @@ export function CreatorDashboard({ username }: { username: string }) {
 
         <div className={`mx-auto w-full px-4 pb-10 pt-7 sm:px-8 sm:pt-10 lg:px-10 ${section === "analytics" ? "max-w-[1180px]" : "max-w-[1120px]"}`}>
           <nav
-            className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-neutral-200 bg-white p-1 lg:hidden"
+            className="mb-6 flex gap-1 rounded-xl border border-neutral-200 bg-white p-1 lg:hidden"
             aria-label="Dashboard navigation"
           >
             {navigation.map(({ id, label, icon: Icon }) => (
-              <button
+              <Link
                 key={id}
-                type="button"
+                href={sectionHref(id)}
                 aria-current={section === id ? "page" : undefined}
-                onClick={() => {
-                  setSection(id);
-                  setError("");
-                  setNotice("");
-                }}
-                className={`flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium ${
+                className={`dashboard-nav-link flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium sm:flex-row sm:gap-2 sm:px-3 ${
                   section === id
-                    ? "bg-neutral-100 text-neutral-950"
+                    ? "landing-metal-rim dashboard-metal-subtle text-neutral-950"
                     : "text-neutral-500 hover:bg-neutral-50"
                 }`}
               >
-                <Icon className="size-4" />
+                <Icon aria-hidden="true" className="size-4" />
                 {label}
-              </button>
+              </Link>
             ))}
             <button
               type="button"
               onClick={() => void signOut()}
               disabled={isLoggingOut}
-              aria-label="Log out"
-              className="grid size-10 shrink-0 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-50"
+              aria-label={isLoggingOut ? "Logging out…" : "Log out"}
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-50 disabled:opacity-50"
             >
-              <LogOut className="size-4" />
+              {isLoggingOut ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <LogOut className="size-4" />}
             </button>
           </nav>
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-              {error}
-            </div>
-          )}
-          {notice && (
-            <div
-              role="status"
-              className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-              <Check className="size-4" />
-              {notice}
-            </div>
-          )}
+          <div role="status" className="sr-only">{isCopied ? "Public page link copied." : ""}</div>
+          <dialog ref={copyDialog} onClose={() => setManualLink("")} aria-labelledby="public-link-title"
+            className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-lg backdrop:bg-neutral-950/30">
+            <h2 id="public-link-title" className="font-semibold">Copy your public link</h2>
+            <p className="mt-2 text-sm text-neutral-600">Copy the address below to share your page.</p>
+            <input aria-label="Public page URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()}
+              className="mt-4 h-11 w-full rounded-lg border border-neutral-300 px-3 text-sm" />
+            <form method="dialog" className="mt-4 flex justify-end">
+              <Button type="submit" variant="outline">Close</Button>
+            </form>
+          </dialog>
 
-          {section === "home" && (
-            <div className="space-y-5 sm:space-y-8">
-              <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
-                <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                  <div className="flex min-w-0 items-center gap-4">
-                    <ProfileAvatar profile={profile} className="size-14 text-lg ring-2 ring-neutral-200 sm:size-[62px]" />
-                    <div className="min-w-0">
-                      <h1 className="break-words text-xl font-bold tracking-tight sm:text-[22px]">
-                        Hi, {profile.fullName}
-                      </h1>
-                      <p className="mt-1 break-all text-sm text-neutral-500">
-                        {publicUrl}
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    className="h-11 w-fit shrink-0 gap-2 rounded-full bg-neutral-950 px-6 font-semibold text-white shadow-md hover:bg-neutral-800"
-                    onClick={() => void copyProfileUrl()}
-                  >
-                    {isCopied ? <Check /> : <ExternalLink />}
-                    {isCopied ? "Copied" : "Share page"}
-                  </Button>
-                </CardContent>
-              </Card>
+          <div ref={sectionContent} tabIndex={-1} role="region" aria-label={title} className="outline-none">
+            {visibleError && (
+              <div
+                role="alert"
+                className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              >
+                {visibleError}
+              </div>
+            )}
+            {section === "settings" && notice && (
+              <div
+                role="status"
+                className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+              >
+                <Check className="size-4" />
+                {notice}
+              </div>
+            )}
 
-              <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
-                <CardHeader className="px-5 pb-0 pt-5 sm:px-8 sm:pt-8">
-                  <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
-                    Earnings
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="px-5 pb-5 pt-4 sm:px-8 sm:pb-8 sm:pt-5">
-                  {earningsUnavailable && (
-                    <p role="status" className="mb-3 text-sm text-neutral-500">Earnings are temporarily unavailable.</p>
-                  )}
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-400">
-                      Local
-                    </span>
-                    <span className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500">
-                      BDT
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                    <p className="flex flex-wrap items-baseline gap-x-1.5 break-all text-5xl font-bold leading-none tracking-tight tabular-nums sm:text-[54px]">
-                      <span className="sr-only">Available earnings</span>
-                      <span className="text-3xl text-neutral-400 sm:text-4xl">৳</span>
-                      <span>
-                        {formatAmount(earnings?.availableAmount, "BDT").replace(
-                          /^(?:BDT|৳)\s*/,
-                          "",
-                        )}
-                      </span>
-                    </p>
-                    <p className="text-xs text-neutral-500 sm:text-sm">
-                      Total earnings <span className="ml-1 font-semibold tabular-nums text-neutral-700">{formatAmount(earnings?.totalEarned)}</span>
-                    </p>
-                  </div>
-                  <div className="mt-6 grid gap-3 rounded-2xl border border-neutral-200 bg-neutral-100/75 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ffdf00] text-lg font-black text-neutral-950">
-                        P
-                      </span>
+            {section === "home" && (
+              <div className="space-y-5 sm:space-y-8">
+                <Card className="landing-metal-rim dashboard-metal-subtle gap-0 rounded-3xl py-0 shadow-sm ring-0">
+                  <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                    <div className="flex min-w-0 items-center gap-4">
+                      <ProfileAvatar profile={profile} className="size-14 text-lg ring-2 ring-neutral-200 sm:size-[62px]" />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold">
-                          Make your Poysha page yours
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-neutral-500">
-                          Add a profile photo and bio so supporters know who they&apos;re cheering for.
+                        <h1 className="break-words text-xl font-bold tracking-tight sm:text-[22px]">
+                          Hi, {profile.fullName}
+                        </h1>
+                        <p className="mt-1 break-all text-sm text-neutral-500">
+                          {publicUrl}
                         </p>
                       </div>
                     </div>
-                    <Button
-                      variant="outline"
-                      className="h-10 w-fit gap-2 rounded-xl border-neutral-200 bg-white px-4"
-                      onClick={() => setSection("settings")}
-                    >
-                      Edit profile
-                      <ChevronRight />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a href={publicPath} target="_blank" rel="noopener noreferrer"
+                        className={buttonVariants({ variant: "outline", className: "h-11 gap-2 rounded-full px-4" })}>
+                        View public page <ArrowUpRight aria-hidden="true" />
+                      </a>
+                      <Button
+                        className="landing-metal-rim dashboard-metal-action h-11 gap-2 rounded-full px-4 font-semibold shadow-md"
+                        onClick={() => void copyProfileUrl()}
+                      >
+                        {isCopied ? <Check /> : <Copy />}
+                        {isCopied ? "Link copied" : "Copy link"}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
 
-              <CreatorSupporters key={profile.id} isCopied={isCopied} onCopy={copyProfileUrl} />
-            </div>
-          )}
+                <Card className="landing-metal-rim gap-0 rounded-3xl py-0 shadow-sm ring-0">
+                  <CardHeader className="px-5 pb-0 pt-5 sm:px-8 sm:pt-8">
+                    <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
+                      Earnings
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="px-5 pb-5 pt-4 sm:px-8 sm:pb-8 sm:pt-5">
+                    {earningsUnavailable && (
+                      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-neutral-600">
+                        <p role="status">{earnings ? "Showing the last loaded balance. Earnings could not be refreshed." : "Earnings are temporarily unavailable."}</p>
+                        <Button variant="outline" size="sm" onClick={() => {
+                          setEarningsUnavailable(false);
+                          setEarningsAttempt((value) => value + 1);
+                        }}>Retry earnings</Button>
+                      </div>
+                    )}
+                    {!earnings && !earningsUnavailable && <p role="status" className="sr-only">Loading earnings…</p>}
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-600">
+                        Available to withdraw
+                      </span>
+                      <span className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500">
+                        BDT
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                      <p className="break-all text-5xl font-bold leading-none tracking-tight tabular-nums sm:text-[54px]">
+                        {earnings ? withdrawalCurrency(earnings.availableAmount) : "—"}
+                      </p>
+                      <p className="text-xs text-neutral-500 sm:text-sm">
+                        Total earnings <span className="ml-1 font-semibold tabular-nums text-neutral-700">{earnings ? withdrawalCurrency(earnings.totalEarned) : "—"}</span>
+                      </p>
+                    </div>
+                    <Link href={sectionHref("withdrawals")} className={buttonVariants({ variant: "outline", className: "mt-4 h-10 gap-2 rounded-xl px-4" })}>
+                      <Wallet aria-hidden="true" />
+                      {earnings && Number(earnings.availableAmount) > 0 && !earningsUnavailable ? "Withdraw funds" : "View withdrawals"}
+                    </Link>
+                    {(!profile.profilePhoto || !profile.bio?.trim()) && (
+                      <div className="mt-6 grid gap-3 rounded-2xl border border-neutral-200 bg-neutral-100/75 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ffdf00] text-lg font-black text-neutral-950">
+                            P
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold">
+                              Make your Poysha page yours
+                            </p>
+                            <p className="mt-1 text-xs leading-5 text-neutral-500">
+                              Add a profile photo and bio so supporters know who they&apos;re cheering for.
+                            </p>
+                          </div>
+                        </div>
+                        <Link
+                          href={sectionHref("settings")}
+                          className={buttonVariants({ variant: "outline", className: "h-10 w-fit gap-2 rounded-xl border-neutral-200 bg-white px-4" })}
+                        >
+                          Edit profile
+                          <ChevronRight />
+                        </Link>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
 
-          {section === "analytics" && <CreatorAnalytics key={profile.username} username={profile.username ?? username} />}
-          {section === "withdrawals" && <CreatorWithdrawalsPanel back={() => setSection("home")} />}
+                <CreatorSupporters key={profile.id} isCopied={isCopied} onCopy={copyProfileUrl} />
+              </div>
+            )}
 
-          {section === "settings" && (
-            <div>
-              <SectionHeading
-                eyebrow="Your creator space"
-                title="Settings"
-                description="Update what supporters see on your creator page."
-              />
-              <CreatorProfileSettings
-                key={profile.profileRevision ?? profile.id}
-                profile={profile}
-                publicUrl={publicUrl}
-                isCopied={isCopied}
-                isSaving={isSaving}
-                onCopy={() => void copyProfileUrl()}
-                onSave={saveProfile}
-              />
-            </div>
-          )}
+            {section === "analytics" && <CreatorAnalytics key={profile.username} username={profile.username ?? username} />}
+            {section === "withdrawals" && <CreatorWithdrawalsPanel homeHref={sectionHref("home")} />}
+
+            {section === "settings" && (
+              <div>
+                <SectionHeading
+                  eyebrow="Your creator space"
+                  title="Settings"
+                  description="Update what supporters see on your creator page."
+                />
+                <CreatorProfileSettings
+                  key={profile.profileRevision ?? profile.id}
+                  profile={profile}
+                  publicUrl={publicUrl}
+                  isCopied={isCopied}
+                  isSaving={isSaving}
+                  onCopy={() => void copyProfileUrl()}
+                  onSave={saveProfile}
+                />
+              </div>
+            )}
+          </div>
 
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5 text-xs text-neutral-400">
             <span>Made for creators, with care.</span>

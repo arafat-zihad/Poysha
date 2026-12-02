@@ -173,7 +173,7 @@ export function CreatorProfileSettings({
             </CardContent>
           </Card>
 
-          <Card className="gap-3 rounded-2xl border border-neutral-200 bg-white py-4 shadow-sm ring-0">
+          <Card className="landing-metal-rim dashboard-metal-subtle gap-3 rounded-2xl py-4 shadow-sm ring-0">
             <CardContent className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6">
               <div className="min-w-0">
                 <p className="font-semibold">Public page</p>
@@ -194,7 +194,7 @@ export function CreatorProfileSettings({
 
         <div className="flex justify-end md:col-span-2">
           <Button type="submit" disabled={busy || !fullName.trim() || !username || invalidLink || previewPending || (photoChanged && previewFailed)}
-            className="h-10 bg-neutral-950 px-5 text-white hover:bg-neutral-800">
+            className="landing-metal-rim dashboard-metal-action h-10 px-5">
             {isSaving && <LoaderCircle className="animate-spin" />}
             {isSaving ? "Saving…" : "Save changes"}
           </Button>

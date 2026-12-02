@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { ArrowLeft, ArrowRight, Clock3, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,8 +26,8 @@ function requestKey() {
     ([4, 6, 8, 10].includes(index) ? "-" : "") + byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
-  const [data, setData] = useState<CreatorWithdrawals>();
+export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
+  const [result, setResult] = useState<{ data: CreatorWithdrawals; before: number | null; version: number }>();
   const [before, setBefore] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
   const [amount, setAmount] = useState("");
@@ -34,7 +35,7 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
   const [account, setAccount] = useState("");
   const [bank, setBank] = useState("");
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
@@ -48,8 +49,7 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
       try {
         const { data } = await getWithdrawals(before, controller.signal);
         if (!controller.signal.aborted) {
-          setData(data);
-          setSubmitted(false);
+          setResult({ data, before, version });
           setLoadError(false);
         }
       } catch {
@@ -62,13 +62,16 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [before, version]);
 
-  const pending = submitted || !!data?.hasPending;
+  const data = result?.data;
+  const history = result?.before === before && result.version === version ? result.data : undefined;
+  const refreshingBalance = !!data && result.version !== version;
+  const pending = !!data?.hasPending;
   const cleanAmount = latinDigits(amount).trim();
   const digits = latinDigits(account).replace(/[\s-]/g, "");
   const destination = method === "bank" ? digits : digits.replace(/^(?:\+?880)(?=1\d{9}$)/, "0");
   const validAmount = /^\d{1,12}(?:\.\d{1,2})?$/.test(cleanAmount) && Number(cleanAmount) > 0;
   const noBalance = !!data && Number(data.balances.available) === 0;
-  const blocked = !data || loadError || busy || pending || noBalance;
+  const blocked = !data || loadError || busy || refreshingBalance || pending || noBalance;
   const amountError = !validAmount ? "Enter an amount greater than zero with up to two decimal places." :
     Number(cleanAmount) > Number(data?.balances.available ?? 0) ? "That amount exceeds your available balance." : "";
   const bankError = method === "bank" && !bank.trim() ? "Enter the bank name." : "";
@@ -88,13 +91,14 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
     }
     setBusy(true);
     setError("");
+    setNotice("");
     const input = { amount: cleanAmount, method, account: destination, bank: bank.trim() };
     const fields = JSON.stringify(input);
     try {
       if (intent.current?.fields !== fields) intent.current = { fields, key: requestKey() };
       const result = await submitWithdrawal({ ...input, requestKey: intent.current.key });
       intent.current = null;
-      setSubmitted(result.data.status === "pending");
+      setNotice(result.data.status === "pending" ? "Withdrawal requested. We’ll update its status here after review." : "This withdrawal has already been paid.");
       setAmount("");
       setAccount("");
       setBank("");
@@ -111,7 +115,7 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
 
   return (
     <section aria-labelledby="withdraw-title" className="grid gap-6">
-      <Button type="button" variant="ghost" className="w-fit px-0 text-neutral-600" onClick={back}><ArrowLeft /> Dashboard</Button>
+      <Link href={homeHref} className={buttonVariants({ variant: "ghost", className: "w-fit px-0 text-neutral-600" })}><ArrowLeft aria-hidden="true" /> Dashboard</Link>
       <header>
         <h1 id="withdraw-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">Withdraw funds</h1>
         <p className="mt-2 text-sm text-neutral-600">Request a payout to your mobile wallet or bank account.</p>
@@ -122,14 +126,23 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
           ["pending", "Pending approval"],
           ["paid", "Paid"],
         ] as const).map(([key, label]) => (
-          <div key={key} className="min-w-0 rounded-2xl border border-neutral-200 bg-white px-4 py-3 sm:px-5 sm:py-4">
+          <div key={key} className={`min-w-0 rounded-2xl px-4 py-3 sm:px-5 sm:py-4 ${
+            key === "available" ? "landing-metal-rim" : "border-2 border-neutral-200 bg-white"
+          }`}>
             <dt className="text-sm font-semibold text-neutral-700">{label}</dt>
             <dd className="mt-1 break-words text-2xl font-bold tracking-tight tabular-nums">{data ? withdrawalCurrency(data.balances[key]) : "—"}</dd>
           </div>
         ))}
       </dl>
       {!!data && Number(data.balances.onHold) > 0 && <p className="text-sm text-neutral-600">{withdrawalCurrency(data.balances.onHold)} in earnings on hold</p>}
-      {loadError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-800">Could not load withdrawals. <Button variant="outline" onClick={() => setVersion(value => value + 1)}>Retry</Button></div>}
+      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
+      {loadError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-800">
+        {data ? "Showing the last loaded balances. Refresh to request a withdrawal." : "Could not load withdrawals."}
+        <Button variant="outline" onClick={() => {
+          setLoadError(false);
+          setVersion(value => value + 1);
+        }}>Retry withdrawals</Button>
+      </div>}
       <form noValidate onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <Card className={card}>
           <CardContent className="px-5 sm:px-6">
@@ -176,7 +189,7 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
             </fieldset>
           </CardContent>
         </Card>
-        <Card className="gap-0 rounded-2xl border border-neutral-800 bg-neutral-950 py-5 text-white shadow-sm ring-0">
+        <Card className="landing-metal-rim gap-0 rounded-2xl py-5 text-white shadow-sm ring-0 [--metal-fill:var(--ink)]">
           <CardContent className="grid gap-4 px-5 sm:px-6">
             <div className="flex items-center gap-2 text-sm text-neutral-300">
               {pending ? <Clock3 className="size-4" aria-hidden="true" /> : <Wallet className="size-4" aria-hidden="true" />}
@@ -185,11 +198,12 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
             <p className="text-4xl font-bold tracking-tight tabular-nums">
               {pending && data && Number(data.balances.pending) > 0 ? withdrawalCurrency(data.balances.pending) : validAmount ? withdrawalCurrency(cleanAmount) : "৳ —"}
             </p>
-            <Button type="submit" disabled={blocked} className="h-12 w-full rounded-xl bg-[#ffdf00] font-semibold text-neutral-950 hover:bg-[#ffe652]">
-              {pending ? "Pending approval" : busy ? "Submitting…" : "Withdraw"}{!pending && !busy && <ArrowRight aria-hidden="true" />}
+            <Button type="submit" disabled={blocked} className="landing-metal-rim dashboard-payout-action h-12 w-full rounded-xl font-semibold">
+              {busy ? "Submitting…" : refreshingBalance && !loadError ? "Updating balance…" : pending ? "Pending approval" : "Withdraw"}
+              {!blocked && <ArrowRight aria-hidden="true" />}
             </Button>
             {pending && <p role="status" className="text-sm text-neutral-300">Your request is in the owner’s approval queue.</p>}
-            {noBalance && !pending && <p className="text-sm text-neutral-300">You have no funds available to withdraw.</p>}
+            {noBalance && !pending && !refreshingBalance && <p className="text-sm text-neutral-300">You have no funds available to withdraw.</p>}
             {!data && !loadError && <p role="status" className="text-sm text-neutral-300">Loading your balance…</p>}
             {error && <p role="alert" className="text-sm text-red-200">{error}</p>}
           </CardContent>
@@ -198,17 +212,17 @@ export function CreatorWithdrawalsPanel({ back }: { back: () => void }) {
       <Card className={card}>
         <CardContent className="grid gap-3 px-5 sm:px-7">
           <h2 className="text-base font-semibold">Withdrawal history</h2>
-          {data?.rows.length ? <ul className="divide-y divide-neutral-200">
-            {data.rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+          {history?.rows.length ? <ul className="divide-y divide-neutral-200">
+            {history.rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div><p className="font-medium">{withdrawalMethods[row.method]} · •••• {row.accountLast4}</p>
                 <p className="text-xs text-neutral-600">{date.format(new Date(row.createdAt))}</p></div>
               <div className="text-right"><p className="font-semibold">{withdrawalCurrency(row.amount)}</p>
                 <p className="text-xs text-neutral-600">{row.status === "paid" ? "Paid" : "Pending approval"}</p></div>
             </li>)}
-          </ul> : <p className="text-sm text-neutral-600">{data ? "No withdrawals yet." : loadError ? "History unavailable." : "Loading…"}</p>}
+          </ul> : <p role="status" className="text-sm text-neutral-600">{history ? "No withdrawals on this page." : loadError ? "History unavailable." : "Loading withdrawal history…"}</p>}
           <div className="flex flex-wrap gap-2">
-            {before !== null && <Button variant="outline" onClick={() => setBefore(null)}>First page</Button>}
-            {data?.next && <Button variant="outline" onClick={() => setBefore(data.next)}>Older withdrawals</Button>}
+            {before !== null && <Button variant="outline" onClick={() => { setLoadError(false); setBefore(null); }}>First page</Button>}
+            {history?.next && <Button variant="outline" onClick={() => { setLoadError(false); setBefore(history.next); }}>Older withdrawals</Button>}
           </div>
         </CardContent>
       </Card>

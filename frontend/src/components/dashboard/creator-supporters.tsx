@@ -21,11 +21,11 @@ const columns = ["Serial", "Name", "Amount", "Time", "Date", "Comment"];
 function SupporterComment({ comment }: { comment: string | null }) {
   const [expanded, setExpanded] = useState(false);
   const message = comment?.trim();
-  if (!message) return <span className="text-neutral-500">Empty</span>;
+  if (!message) return <span className="text-neutral-500">No message</span>;
 
   const words = message.split(/\s+/);
   const teaser = Array.from(words.slice(0, 7).join(" ")).slice(0, 75).join("");
-  const shortened = words.length > 7 || teaser !== words.join(" ");
+  const shortened = teaser !== words.join(" ");
 
   return (
     <div className="whitespace-pre-wrap break-words">
@@ -33,7 +33,7 @@ function SupporterComment({ comment }: { comment: string | null }) {
       {shortened && (
         <Button type="button" variant="link" aria-expanded={expanded} className="ml-1.5 inline h-auto p-0 text-sm font-semibold underline"
           onClick={() => setExpanded((value) => !value)}>
-          {expanded ? "See less" : "see more"}
+          {expanded ? "See less" : "See more"}
         </Button>
       )}
     </div>
@@ -86,8 +86,9 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
   }
 
   const initialEmpty = !unavailable && data?.rows.length === 0 && page === 1;
+  const rows = data?.rows ?? [];
   return (
-    <Card className="gap-0 rounded-3xl border border-neutral-200/80 bg-white py-0 shadow-sm ring-0">
+    <Card className="landing-metal-rim dashboard-metal-subtle gap-0 rounded-3xl py-0 shadow-sm ring-0">
       {initialEmpty ? (
         <CardContent className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center sm:min-h-[300px]">
           <span className="grid size-16 place-items-center rounded-full bg-neutral-100 text-neutral-400">
@@ -106,11 +107,15 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
         <>
           <CardHeader className="px-5 py-5 sm:px-8 sm:py-6">
             <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Supporters</h2>
+            <p className="text-sm text-neutral-500">Completed payments before fees · Bangladesh time</p>
           </CardHeader>
           {unavailable && (
             <div role="alert" className="flex flex-wrap items-center gap-3 border-t border-neutral-200 px-5 py-4 text-sm text-neutral-600 sm:px-8">
-              Could not load your latest supporters.
-              <Button type="button" variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>Retry</Button>
+              {data ? "Showing the last loaded payments. This page could not be refreshed." : "Could not load supporter payments."}
+              <Button type="button" variant="outline" size="sm" onClick={() => {
+                setUnavailable(false);
+                setAttempt((value) => value + 1);
+              }}>Retry supporters</Button>
             </div>
           )}
           {!data && !unavailable && (
@@ -118,7 +123,26 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
           )}
           {data && (
             <>
-              <div role="region" aria-label="Supporter history" tabIndex={0} className="overflow-x-auto border-t border-neutral-200">
+              <ul aria-label="Supporter payments" className="divide-y divide-neutral-200 border-t border-neutral-200 md:hidden">
+                {rows.map((row) => {
+                  const completed = row.completedAt ? new Date(row.completedAt) : null;
+                  return (
+                    <li key={row.id} className="grid gap-2 px-5 py-4">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                        <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name?.trim() || "Unknown supporter"}</p>
+                        <p className="font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}</p>
+                      </div>
+                      {completed && (
+                        <time dateTime={row.completedAt ?? undefined} className="text-xs text-neutral-600">
+                          {dateFormat.format(completed)} · {timeFormat.format(completed)}
+                        </time>
+                      )}
+                      {row.comment?.trim() && <div className="text-sm text-neutral-700"><SupporterComment comment={row.comment} /></div>}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div role="region" aria-label="Supporter history" tabIndex={0} className="hidden overflow-x-auto border-t border-neutral-200 md:block">
                 <table aria-label="Supporters" className="w-full min-w-[650px] text-left text-sm">
                   <thead className="bg-neutral-50 text-xs font-semibold text-neutral-600">
                     <tr>
@@ -131,12 +155,12 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-200 border-t border-neutral-200">
-                    {data.rows.map((row, index) => {
+                    {rows.map((row, index) => {
                       const completed = row.completedAt ? new Date(row.completedAt) : null;
                       return (
                         <tr key={row.id} className="align-top">
                           <td className="px-3 py-3.5 pl-5 tabular-nums text-neutral-500 sm:pl-8">{data.offset + index + 1}</td>
-                          <th scope="row" className="min-w-28 max-w-48 break-words px-3 py-3.5 font-semibold text-neutral-950">{row.name?.trim() || "Unknown"}</th>
+                          <th scope="row" className="min-w-28 max-w-48 break-words px-3 py-3.5 font-semibold text-neutral-950">{row.name?.trim() || "Unknown supporter"}</th>
                           <td className="whitespace-nowrap px-3 py-3.5 text-right font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}</td>
                           <td className="whitespace-nowrap px-3 py-3.5 tabular-nums text-neutral-600">{completed ? <time dateTime={row.completedAt ?? undefined} title="Bangladesh time">{timeFormat.format(completed)}</time> : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3.5 tabular-nums text-neutral-600">{completed ? <time dateTime={row.completedAt ?? undefined} title="Bangladesh time">{dateFormat.format(completed)}</time> : "—"}</td>
@@ -144,17 +168,20 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
                         </tr>
                       );
                     })}
-                    {data.rows.length === 0 && <tr><td colSpan={columns.length} className="px-5 py-4 text-neutral-500 sm:px-8">No supporters on this page.</td></tr>}
                   </tbody>
                 </table>
               </div>
-              {(page > 1 || data.hasNext) && (
-                <div className="flex items-center justify-end gap-2 border-t border-neutral-200 px-5 py-4 sm:px-8">
-                  <Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => selectPage(page - 1)}>Previous</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={!data.hasNext} onClick={() => selectPage(page + 1)}>Next</Button>
-                </div>
-              )}
+              {rows.length === 0 && <p className="px-5 py-4 text-sm text-neutral-500 sm:px-8">No supporter payments on this page.</p>}
             </>
+          )}
+          {(page > 1 || data?.hasNext) && (
+            <nav aria-label="Supporter pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 px-5 py-4 sm:px-8">
+              <p role="status" className="text-sm text-neutral-600">Page {page}{rows.length > 0 && data ? ` · Payments ${data.offset + 1}–${data.offset + rows.length}` : ""}</p>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => selectPage(page - 1)}>Previous</Button>
+                <Button type="button" variant="outline" size="sm" disabled={!data?.hasNext} onClick={() => selectPage(page + 1)}>Next</Button>
+              </div>
+            </nav>
           )}
         </>
       )}

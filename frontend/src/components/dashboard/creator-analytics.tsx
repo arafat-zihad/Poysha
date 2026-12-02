@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, TrendingDown, TrendingUp } from "lucide-react";
+import { Link2, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -281,11 +281,12 @@ function SupportActivity({ data }: { data: AnalyticsData | undefined }) {
 }
 
 const sharePlatforms = new Map([["facebook", "Facebook"], ["youtube", "YouTube"], ["instagram", "Instagram"]]);
-const reportSelectStyle = "h-6 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700";
+const reportSelectStyle = "h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700";
 
 function SharePerformance({ report, username }: { report: AnalyticsData["sharePerformance"] | undefined; username: string }) {
   const [group, setGroup] = useState<"sources" | "campaigns">("sources");
   const [copyStatus, setCopyStatus] = useState("");
+  const [manualLink, setManualLink] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogTitle = useId();
   const platformField = useId();
@@ -294,6 +295,8 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
   async function copyLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    setCopyStatus("");
+    setManualLink("");
     const link = new URL(`/${encodeURIComponent(username)}`, window.location.origin);
     link.searchParams.set("utm_source", String(fields.get("platform")));
     link.searchParams.set("utm_medium", "social");
@@ -303,32 +306,33 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
       await navigator.clipboard.writeText(link.href);
       setCopyStatus("Tracking link copied.");
     } catch {
-      setCopyStatus(link.href);
+      setManualLink(link.href);
     }
   }
 
   return (
     <Card className={cardStyle}>
       <ReportHeading title="Share performance" description="Views from tracked links in the last 7 days." actions={
-        <div className="flex items-center gap-1">
-          <select aria-label="Group tracked link views" className={reportSelectStyle} value={group}
+        <Button type="button" size="sm" variant="outline" className="my-1 h-9"
+          onClick={() => { setCopyStatus(""); setManualLink(""); dialog.current?.showModal(); }}>
+          <Link2 aria-hidden="true" /> Create tracking link
+        </Button>
+      } />
+      <div>
+        <div className="flex items-center justify-between gap-3 px-5 pt-3 text-sm text-slate-600">
+          <label htmlFor={`${platformField}-group`}>Group by</label>
+          <select id={`${platformField}-group`} className={reportSelectStyle} value={group}
             onChange={(event) => setGroup(event.target.value === "campaigns" ? "campaigns" : "sources")}>
             <option value="sources">Platform</option>
             <option value="campaigns">Campaign</option>
           </select>
-          <Button type="button" size="icon-xs" variant="ghost" aria-label="Copy a tracking link" title="Copy a tracking link"
-            onClick={() => { setCopyStatus(""); dialog.current?.showModal(); }}>
-            <Link2 aria-hidden="true" className="size-4" />
-          </Button>
         </div>
-      } />
-      <div className="h-14 overflow-y-auto" tabIndex={rows && rows.length > 1 ? 0 : undefined} aria-label="Tracked link views" role="region">
         <BreakdownBars rows={rows} formatLabel={group === "sources" ? (key) => sharePlatforms.get(key) ?? key : undefined}
           empty="Share a tracking link to see views here." />
       </div>
       <dialog ref={dialog} aria-labelledby={dialogTitle}
         className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/30">
-        <h3 id={dialogTitle} className="text-base font-bold tracking-tight">Copy a tracking link</h3>
+        <h3 id={dialogTitle} className="text-base font-bold tracking-tight">Create a tracking link</h3>
         <form onSubmit={copyLink} className="mt-4 grid gap-3 text-sm">
           <div className="grid gap-1">
             <label htmlFor={platformField}>Platform</label>
@@ -339,7 +343,8 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
           <label className="grid gap-1">Campaign name (optional)
             <Input name="campaign" maxLength={60} />
           </label>
-          {copyStatus && <p role="status" className="break-all text-slate-600">{copyStatus}</p>}
+          <p role="status" className="text-slate-600">{copyStatus || (manualLink ? "Copy the address below to share your tracking link." : "")}</p>
+          {manualLink && <Input aria-label="Tracking link URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Close</Button>
             <Button type="submit">Copy link</Button>
@@ -359,6 +364,7 @@ export function CreatorAnalytics({ username }: { username: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -368,10 +374,9 @@ export function CreatorAnalytics({ username }: { username: string }) {
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setState({
-            status: "error",
-            message: error instanceof Error ? error.message : "Could not load your analytics.",
-          });
+          const message = error instanceof Error ? error.message : "Could not load your analytics.";
+          setRefreshError(message);
+          setState((current) => current.status === "ready" ? current : { status: "error", message });
         }
       })
       .finally(() => {
@@ -382,6 +387,7 @@ export function CreatorAnalytics({ username }: { username: string }) {
 
   function retry() {
     if (state.status === "error") setState({ status: "loading" });
+    setRefreshError("");
     setIsRetrying(true);
     setAttempt((value) => value + 1);
   }
@@ -391,17 +397,30 @@ export function CreatorAnalytics({ username }: { username: string }) {
   const TrendIcon = change !== null && change < 0 ? TrendingDown : TrendingUp;
 
   return (
-    <section aria-label="Creator analytics" aria-busy={state.status === "loading" || isRetrying} className="@container grid gap-4">
-      {(state.status === "error" || data?.partial) && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700">
-          {state.status === "error" ? state.message : "Some reports couldn’t load. The available reports are shown below."}
-          <Button variant="outline" disabled={isRetrying} onClick={retry}>{isRetrying ? "Retrying…" : "Retry"}</Button>
+    <section aria-label="Creator analytics" className="@container grid gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-neutral-950 sm:text-[34px]">Analytics</h1>
+          <p className="mt-2 text-sm text-neutral-600">Page and support activity · Bangladesh time</p>
         </div>
-      )}
+        <Button variant="outline" className="h-10" disabled={state.status === "loading" || isRetrying} onClick={retry}>
+          <RefreshCw aria-hidden="true" className={isRetrying ? "animate-spin motion-reduce:animate-none" : undefined} />
+          {isRetrying ? "Refreshing…" : state.status === "error" ? "Retry analytics" : "Refresh analytics"}
+        </Button>
+      </header>
+      <div role="status" className={state.status === "error" || refreshError || data?.partial || data?.supportActivity === null
+        ? "rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700"
+        : "sr-only"}>
+        {state.status === "error" ? state.message
+          : refreshError ? `Showing the last loaded reports. ${refreshError}`
+          : data?.partial || data?.supportActivity === null ? "Some reports couldn’t load. The available reports are shown below."
+          : state.status === "loading" ? "Loading analytics…"
+          : isRetrying ? "Refreshing analytics…" : "Analytics loaded."}
+      </div>
       {state.status !== "error" && (
         <>
           <div className="grid gap-4 @min-[640px]:grid-cols-[minmax(0,3.125fr)_minmax(0,1fr)]">
-            <Card className={`${cardStyle} px-5 pb-4 pt-5`}>
+            <Card className="landing-metal-rim min-w-0 gap-0 rounded-2xl px-5 pb-4 pt-5 text-slate-900 shadow-sm ring-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <Metric value={data?.totalViews} label="Total views in the last 7 days." />
                 {change !== null && (

@@ -114,6 +114,61 @@ button, input { font: inherit; }
     linear-gradient(155deg, #737a85, #eef0f3 19%, #a3aab4 41%, #f8f9fa 53%, #bec4cc 72%, #727a86) border-box;
 }
 
+.landing-metal-rim.dashboard-metal-subtle {
+  border-width: 1px;
+  background-image:
+    linear-gradient(var(--metal-fill, #fff), var(--metal-fill, #fff)),
+    linear-gradient(155deg, #a8aeb8, #f0f2f5 19%, #c1c7cf 41%, #fafbfc 53%, #d6dae0 72%, #a8aeb8);
+}
+
+.dashboard-nav-link {
+  border: 1px solid transparent;
+}
+
+.dashboard-nav-link[aria-current="page"] {
+  --metal-fill: #eef0f3;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.dashboard-metal-action {
+  --metal-fill: var(--ink);
+  color: #fff;
+}
+
+.dashboard-metal-action:hover:not(:disabled) {
+  --metal-fill: #282b32;
+}
+
+.dashboard-payout-action {
+  --metal-fill: var(--yellow);
+  --metal-rim-width: 3px;
+  color: var(--ink);
+}
+
+.dashboard-payout-action:hover:not(:disabled) {
+  --metal-fill: #f4d400;
+}
+
+.dashboard-nav-link:focus-visible,
+.dashboard-metal-action:focus-visible {
+  outline: 2px solid #4f5868;
+  outline-offset: 2px;
+}
+
+.dashboard-payout-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .dashboard-nav-link[aria-current="page"],
+  .dashboard-metal-action,
+  .dashboard-payout-action {
+    border-color: ButtonText;
+  }
+}
+
 .creator-support-submit {
   --metal-rim-width: 3px;
   --metal-fill: var(--yellow);
