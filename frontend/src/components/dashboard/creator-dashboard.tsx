@@ -357,11 +357,11 @@ export function CreatorDashboard({ username }: { username: string }) {
   const visibleError = error || (section === "settings" ? saveError : "");
 
   return (
-    <main className="min-h-screen bg-[#f7f7f8] text-neutral-950">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[270px] flex-col border-r border-neutral-200 bg-white px-4 pb-4 pt-8 lg:flex">
+    <main className="min-h-screen bg-[#f7f7f8] text-neutral-950 [--dashboard-header-height:4rem]">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[270px] flex-col border-r border-neutral-200 bg-white px-4 pb-4 lg:flex">
         <Link
           href="/"
-          className="mb-10 flex items-center gap-2.5 px-2"
+          className="mb-10 flex h-(--dashboard-header-height) shrink-0 items-center gap-2.5 border-b border-transparent px-2"
           aria-label="Poysha home"
         >
           <Image
@@ -426,7 +426,7 @@ export function CreatorDashboard({ username }: { username: string }) {
       </aside>
 
       <div className="lg:pl-[270px]">
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-neutral-200 bg-white/95 px-5 backdrop-blur sm:px-8 lg:px-10">
+        <header className="sticky top-0 z-10 flex h-(--dashboard-header-height) items-center justify-between border-b border-neutral-200 bg-white/95 px-5 backdrop-blur sm:px-8 lg:px-10">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-neutral-400">Creator space</span>
             <ChevronRight className="size-3.5 text-neutral-400" />
