@@ -186,10 +186,12 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
               {notice}
             </p>
           )}
-          <p className="m-0 flex items-center justify-center gap-2 text-xs text-neutral-600">
-            <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
-            {checkoutPaused ? "Support checkout is temporarily paused" : mockCheckoutEnabled ? "Test checkout · No money is charged" : "Payments coming soon"}
-          </p>
+          {(checkoutPaused || mockCheckoutEnabled) && (
+            <p className="m-0 flex items-center justify-center gap-2 text-xs text-neutral-600">
+              <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
+              {checkoutPaused ? "Support checkout is temporarily paused" : "Test checkout · No money is charged"}
+            </p>
+          )}
           <span className="sr-only">Supporting {creatorName}</span>
         </CardContent>
       </form>
