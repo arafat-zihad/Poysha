@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthPage } from "@/src/components/auth/auth-page";
+
+export const metadata: Metadata = { title: "Create your page | Poysha" };
 
 type RegisterPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;

@@ -24,12 +24,13 @@ function externalPhoto(value: string) {
 }
 
 export function CreatorProfileSettings({
-  profile, publicUrl, isCopied, isSaving, onCopy, onSave,
+  profile, publicUrl, isCopied, isSaving, saveError, onCopy, onSave,
 }: {
   profile: Account;
   publicUrl: string;
   isCopied: boolean;
   isSaving: boolean;
+  saveError: string;
   onCopy: () => void;
   onSave: (changes: CreatorProfileUpdate) => Promise<void>;
 }) {
@@ -50,6 +51,9 @@ export function CreatorProfileSettings({
   const previewPending = Boolean(source && photoChanged && preview?.src !== source);
   const invalidLink = Boolean(link && !source);
   const busy = isPreparing || isSaving;
+  const dirty = fullName.trim() !== profile.fullName || username !== (profile.username ?? "") ||
+    bio.trim() !== (profile.bio ?? "") || about.trim() !== (profile.about ?? "") || photoChanged || invalidLink;
+  const canSave = dirty && !busy && Boolean(fullName.trim() && username) && !invalidLink && !previewPending && !(photoChanged && previewFailed);
   const photoMessage = photoError || (invalidLink
     ? "Enter a valid HTTP or HTTPS image URL."
     : previewFailed ? "This image could not load. Try a direct image link or upload a file."
@@ -72,7 +76,7 @@ export function CreatorProfileSettings({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || invalidLink || previewPending || (photoChanged && previewFailed)) return;
+    if (!canSave) return;
     void onSave({ fullName: fullName.trim(), username, bio, about, profilePhoto: source });
   }
 
@@ -134,10 +138,10 @@ export function CreatorProfileSettings({
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 px-3 focus-within:ring-2 focus-within:ring-neutral-400">
+                  <Label className="relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 px-3 focus-within:ring-2 focus-within:ring-neutral-500">
                     <Upload className="size-4" aria-hidden="true" />
                     {isPreparing ? "Preparing…" : "Upload photo"}
-                    <Input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
                       onChange={(event) => {
                         const file = event.currentTarget.files?.[0];
                         event.currentTarget.value = "";
@@ -191,15 +195,15 @@ export function CreatorProfileSettings({
             </CardContent>
           </Card>
         </div>
-
-        <div className="flex justify-end md:col-span-2">
-          <Button type="submit" disabled={busy || !fullName.trim() || !username || invalidLink || previewPending || (photoChanged && previewFailed)}
-            className="landing-metal-rim dashboard-metal-action h-10 px-5">
-            {isSaving && <LoaderCircle className="animate-spin" />}
-            {isSaving ? "Saving…" : "Save changes"}
-          </Button>
-        </div>
       </fieldset>
+      <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sm md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+        {saveError && <p role="alert" className="basis-full text-sm text-red-800">{saveError}</p>}
+        <p role="status" className="text-sm text-neutral-600">{dirty ? "Unsaved changes" : ""}</p>
+        <Button type="submit" disabled={!canSave} className="landing-metal-rim dashboard-metal-action min-h-11 px-5">
+          {isSaving && <LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+          {isSaving ? "Saving…" : "Save changes"}
+        </Button>
+      </div>
     </form>
   );
 }

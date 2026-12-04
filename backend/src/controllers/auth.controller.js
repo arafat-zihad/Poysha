@@ -41,27 +41,30 @@ const register = async (req, res) => {
     if (normalizedName.length > 100) {
       return res.status(400).json({
         message: "Full name must be between 1 and 100 characters.",
+        field: "fullName",
       });
     }
 
     if (normalizedEmail.length > 255 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(normalizedEmail)) {
-      return res.status(400).json({ message: "Please provide a valid email address." });
+      return res.status(400).json({ message: "Please provide a valid email address.", field: "email" });
     }
 
     if (!/^[a-zA-Z0-9_]{1,30}$/.test(normalizedUsername)) {
       return res.status(400).json({
         message:
           "Username must contain only letters, numbers, and underscores (maximum 30 characters).",
+        field: "username",
       });
     }
 
     if (reservedUsernames.has(normalizedUsername)) {
-      return res.status(409).json({ message: "This username is reserved by Poysha." });
+      return res.status(409).json({ message: "This username is reserved by Poysha.", field: "username" });
     }
 
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       return res.status(400).json({
         message: "Password must be at least 8 characters and at most 72 bytes.",
+        field: "password",
       });
     }
 
@@ -74,6 +77,7 @@ const register = async (req, res) => {
     if (existingUsername.length > 0) {
       return res.status(409).json({
         message: "This username is already taken.",
+        field: "username",
       });
     }
 
@@ -133,12 +137,14 @@ const register = async (req, res) => {
       if (dbError.constraint === "users_email_unique") {
         return res.status(409).json({
           message: "An account with this email already exists.",
+          field: "email",
         });
       }
 
       if (dbError.constraint === "creator_username_unique") {
         return res.status(409).json({
           message: "This username is already taken.",
+          field: "username",
         });
       }
     }

@@ -1,28 +1,40 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
 import { CreatorPage } from "@/src/components/creator/creator-page";
+import { getPublicCreator } from "@/src/lib/public-creator";
 
 type CreatorPageProps = {
   params: Promise<{ username: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export async function generateMetadata({
-  params,
-}: CreatorPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: CreatorPageProps): Promise<Metadata> {
   const { username } = await params;
+  const profile = await getPublicCreator(username.toLowerCase());
+  if (!profile) return { title: "Creator page not found | Poysha", robots: { index: false } };
+
+  const title = `${profile.fullName} | Poysha`;
+  const description = profile.bio?.trim() || profile.about?.trim().slice(0, 160) || `Visit ${profile.fullName} on Poysha.`;
+  const path = `/${encodeURIComponent(profile.username)}`;
+  const photo = profile.profilePhoto;
+  const image = photo?.startsWith("data:image/jpeg;base64,")
+    ? `${path}/share-image`
+    : photo || "/poysha-logo.png";
 
   return {
-    title: `Support @${username} | Poysha`,
-    description: `Support ${username} on Poysha.`,
+    metadataBase: new URL("https://poysha.bd"),
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { title, description, url: path, siteName: "Poysha", images: [{ url: image, alt: profile.fullName }] },
+    twitter: { card: "summary", title, description, images: [{ url: image, alt: profile.fullName }] },
   };
 }
 
-async function CreatorPageContent({ params, searchParams }: CreatorPageProps) {
+export default async function PublicCreatorPage({ params, searchParams }: CreatorPageProps) {
   const { username } = await params;
   const canonical = username.toLowerCase();
-  if (canonical !== username && /^[a-z0-9_]{1,30}$/.test(canonical)) {
+  if (username !== canonical && /^[a-z0-9_]{1,30}$/.test(canonical)) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(await searchParams)) {
       if (value !== undefined) {
@@ -32,22 +44,7 @@ async function CreatorPageContent({ params, searchParams }: CreatorPageProps) {
     redirect(`/${canonical}${query.size ? `?${query}` : ""}`);
   }
 
-  return <CreatorPage username={username} />;
-}
-
-export default function PublicCreatorPage(props: CreatorPageProps) {
-  return (
-    <Suspense
-      fallback={
-        <main
-          className="grid min-h-screen place-items-center bg-[#fafaf8] text-sm text-neutral-500"
-          aria-busy="true"
-        >
-          Loading creator page...
-        </main>
-      }
-    >
-      <CreatorPageContent {...props} />
-    </Suspense>
-  );
+  const profile = await getPublicCreator(canonical);
+  if (!profile) notFound();
+  return <CreatorPage profile={profile} />;
 }

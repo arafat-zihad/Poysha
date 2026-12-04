@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Avatar } from "@base-ui/react/avatar";
 import { Heart, Link2, Mic, Minus, Palette, PenLine, Plus, Share2, Video, Wallet, Zap } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -57,6 +58,7 @@ function SupportPreview() {
 }
 
 export function PoyshaLanding() {
+  const router = useRouter();
   const [username, setUsername] = useState("");
 
   const faqs = [
@@ -100,12 +102,15 @@ export function PoyshaLanding() {
         </div>
         <h1>Start earning from <span className="hero-emphasis">creativity</span></h1>
         <p className="hero-copy">The simplest way for Bangladeshi creators to accept support. Receive one-time payments and withdraw to your local wallet.</p>
-        <form className="username-form" onSubmit={(e) => { e.preventDefault(); }}>
+        <form action="/register" className="username-form" onSubmit={(event) => {
+          event.preventDefault();
+          router.push(username ? `/register?${new URLSearchParams({ username })}` : "/register");
+        }}>
           <label className="username-box">
             <span>poysha.bd/</span>
-            <input value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} maxLength={30} placeholder="username" aria-label="Username" />
+            <input name="username" value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} maxLength={30} placeholder="username" aria-label="Username" />
           </label>
-          <Link href={`/register${username ? `?username=${encodeURIComponent(username)}` : ""}`} className="hero-button landing-metal-rim">Start my Page <Arrow /></Link>
+          <button type="submit" className="hero-button landing-metal-rim">Start my Page <Arrow /></button>
         </form>
       </section>
 

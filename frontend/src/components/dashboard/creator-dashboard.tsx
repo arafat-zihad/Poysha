@@ -354,7 +354,6 @@ export function CreatorDashboard({ username }: { username: string }) {
   }
 
   const title = navigation.find(({ id }) => id === section)?.label ?? "Home";
-  const visibleError = error || (section === "settings" ? saveError : "");
 
   return (
     <main className="min-h-screen bg-[#f7f7f8] text-neutral-950 [--dashboard-header-height:4rem]">
@@ -484,12 +483,12 @@ export function CreatorDashboard({ username }: { username: string }) {
           </dialog>
 
           <div ref={sectionContent} tabIndex={-1} role="region" aria-label={title} className="outline-none">
-            {visibleError && (
+            {error && (
               <div
                 role="alert"
                 className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
               >
-                {visibleError}
+                {error}
               </div>
             )}
             {section === "settings" && notice && (
@@ -604,24 +603,23 @@ export function CreatorDashboard({ username }: { username: string }) {
             {section === "analytics" && <CreatorAnalytics key={profile.username} username={profile.username ?? username} />}
             {section === "withdrawals" && <CreatorWithdrawalsPanel homeHref={sectionHref("home")} />}
 
-            {section === "settings" && (
-              <div>
-                <SectionHeading
-                  eyebrow="Your creator space"
-                  title="Settings"
-                  description="Update what supporters see on your creator page."
-                />
-                <CreatorProfileSettings
-                  key={profile.profileRevision ?? profile.id}
-                  profile={profile}
-                  publicUrl={publicUrl}
-                  isCopied={isCopied}
-                  isSaving={isSaving}
-                  onCopy={() => void copyProfileUrl()}
-                  onSave={saveProfile}
-                />
-              </div>
-            )}
+            <div hidden={section !== "settings"}>
+              <SectionHeading
+                eyebrow="Your creator space"
+                title="Settings"
+                description="Update what supporters see on your creator page."
+              />
+              <CreatorProfileSettings
+                key={`${profile.id}:${profile.profileRevision ?? ""}`}
+                profile={profile}
+                publicUrl={publicUrl}
+                isCopied={isCopied}
+                isSaving={isSaving}
+                saveError={saveError}
+                onCopy={() => void copyProfileUrl()}
+                onSave={saveProfile}
+              />
+            </div>
           </div>
 
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5 text-xs text-neutral-400">

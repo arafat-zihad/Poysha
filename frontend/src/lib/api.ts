@@ -14,7 +14,7 @@ type ApiResponse<T> = {
 };
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly field?: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -42,11 +42,9 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
 
 export async function request<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
   const response = await fetchApi(path, init);
-  let result: ApiResponse<T> & { message?: string };
+  let result: ApiResponse<T> & { field?: string };
   try {
-    result = (await response.json()) as ApiResponse<T> & {
-      message?: string;
-    };
+    result = (await response.json()) as typeof result;
   } catch {
     throw new ApiError(
       response.ok
@@ -57,7 +55,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<ApiR
   }
 
   if (!response.ok) {
-    throw new ApiError(result.message || "Something went wrong. Please try again.", response.status);
+    throw new ApiError(result.message || "Something went wrong. Please try again.", response.status, result.field);
   }
 
   return result;
@@ -198,13 +196,6 @@ export function loginAccount(input: { email: string; password: string }) {
 
 export function getCurrentAccount() {
   return request<Account>("/api/auth/me", { cache: "no-store" });
-}
-
-export function getPublicCreatorProfile(username: string) {
-  return request<PublicCreatorProfile>(
-    `/api/creator/profile/${encodeURIComponent(username)}`,
-    { cache: "no-store" },
-  );
 }
 
 export function getEarningsSummary(signal?: AbortSignal) {

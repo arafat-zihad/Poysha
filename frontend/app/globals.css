@@ -197,6 +197,7 @@ button, input { font: inherit; }
   font-size: clamp(14px, 2.4vw, 18px);
   font-weight: 800;
   white-space: nowrap;
+  cursor: pointer;
 }
 .hero-button:hover { --metal-fill: #f4d400; }
 .hero-button:focus-visible, .cta-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -313,6 +314,11 @@ button, input { font: inherit; }
 .auth-page .auth-url span { padding-inline: 13px; white-space: nowrap; }
 .auth-page .auth-url input { border-radius: 0; }
 .auth-page .auth-card input { min-width: 0; font-size: 16px; font-weight: 400; }
+.auth-fields { display: grid; min-width: 0; gap: 16px; }
+.auth-field { display: grid; min-width: 0; gap: 8px; }
+.auth-page .auth-field > input[aria-invalid="true"],
+.auth-page .auth-field :is(.auth-url, .password-field):has(input[aria-invalid="true"]) { border-color: #b42318; }
+.auth-field-error { margin: 0; color: #b42318; font-size: 13px; }
 .auth-page .password-field button { height: 44px; padding-inline: 14px; cursor: pointer; }
 .auth-page .auth-submit {
   --metal-fill: var(--yellow);

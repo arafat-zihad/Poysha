@@ -16,18 +16,21 @@ function initialsFor(fullName: string) {
   ).toUpperCase();
 }
 
-export function CreatorProfileHeader({
-  profile,
-  copied,
-  shareNotice,
-  onShare,
-}: {
-  profile: PublicCreatorProfile;
-  copied: boolean;
-  shareNotice: string;
-  onShare: () => void;
-}) {
+export function CreatorProfileHeader({ profile }: { profile: PublicCreatorProfile }) {
   const [imageUnavailable, setImageUnavailable] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [shareNotice, setShareNotice] = useState("");
+
+  async function sharePage() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareNotice("");
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setShareNotice("Could not copy the link. You can copy it from your browser.");
+    }
+  }
 
   return (
     <Card
@@ -79,7 +82,7 @@ export function CreatorProfileHeader({
           variant="ghost"
           size="icon"
           className="size-10 rounded-full text-neutral-600 hover:bg-neutral-100"
-          onClick={onShare}
+          onClick={() => void sharePage()}
           aria-label={copied ? "Page link copied" : "Share creator page"}
           title={copied ? "Link copied" : "Share page"}
         >
