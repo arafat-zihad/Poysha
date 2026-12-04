@@ -220,7 +220,7 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
           empty="Share a tracking link to see views here." />
       </div>
       <dialog ref={dialog} aria-labelledby={dialogTitle}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/30">
+        className="panel-enter m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/30">
         <h3 id={dialogTitle} className="text-base font-bold tracking-tight">Create a tracking link</h3>
         <form onSubmit={copyLink} className="mt-4 grid gap-3 text-sm">
           <div className="grid gap-1">
@@ -232,7 +232,7 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
           <label className="grid gap-1">Campaign name (optional)
             <Input name="campaign" maxLength={60} />
           </label>
-          <p role="status" className="text-slate-600">{copyStatus || (manualLink ? "Copy the address below to share your tracking link." : "")}</p>
+          <p role="status" className="text-slate-600">{copyStatus ? <span className="interaction-feedback inline-block">{copyStatus}</span> : manualLink ? "Copy the address below to share your tracking link." : ""}</p>
           {manualLink && <Input aria-label="Tracking link URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Close</Button>
@@ -293,7 +293,7 @@ export function CreatorAnalytics({ username }: { username: string }) {
           <p className="mt-2 text-sm text-neutral-600">Page and support activity · Bangladesh time</p>
         </div>
         <Button variant="outline" className="h-10" disabled={state.status === "loading" || isRetrying} onClick={retry}>
-          <RefreshCw aria-hidden="true" className={isRetrying ? "animate-spin motion-reduce:animate-none" : undefined} />
+          <RefreshCw aria-hidden="true" className={isRetrying ? "motion-safe:animate-spin" : undefined} />
           {isRetrying ? "Refreshing…" : state.status === "error" ? "Retry analytics" : "Refresh analytics"}
         </Button>
       </header>

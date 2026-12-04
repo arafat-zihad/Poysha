@@ -73,7 +73,7 @@ function ProfileAvatar({
 
   return (
     <div
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-full border border-black/5 bg-[#ffdf00] font-bold text-neutral-800 ${className}`}
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-full border border-black/5 bg-(--yellow) font-bold text-neutral-800 ${className}`}
       role={profile.profilePhoto ? "img" : undefined}
       aria-label={
         profile.profilePhoto
@@ -321,7 +321,7 @@ export function CreatorDashboard({ username }: { username: string }) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#f7f7f8]">
         <div role="status" className="flex items-center gap-3 text-sm text-neutral-500">
-          <LoaderCircle className="size-5 animate-spin" />
+          <LoaderCircle className="size-5 motion-safe:animate-spin" />
           <span>Loading your creator dashboard...</span>
         </div>
       </main>
@@ -397,7 +397,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             className="h-11 w-full justify-start gap-3 px-3 text-sm font-medium text-slate-600 hover:bg-neutral-50 hover:text-neutral-950"
             onClick={() => void copyProfileUrl()}
           >
-            {isCopied ? <Check /> : <Copy />}
+            {isCopied ? <Check className="interaction-feedback" /> : <Copy />}
             {isCopied ? "Link copied" : "Copy public link"}
           </Button>
           <Button
@@ -407,7 +407,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             disabled={isLoggingOut}
           >
             {isLoggingOut ? (
-              <LoaderCircle className="animate-spin" />
+              <LoaderCircle className="motion-safe:animate-spin" />
             ) : (
               <LogOut />
             )}
@@ -466,13 +466,13 @@ export function CreatorDashboard({ username }: { username: string }) {
               aria-label={isLoggingOut ? "Logging out…" : "Log out"}
               className="grid size-11 shrink-0 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-50 disabled:opacity-50"
             >
-              {isLoggingOut ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <LogOut className="size-4" />}
+              {isLoggingOut ? <LoaderCircle className="size-4 motion-safe:animate-spin" /> : <LogOut className="size-4" />}
             </button>
           </nav>
 
           <div role="status" className="sr-only">{isCopied ? "Public page link copied." : ""}</div>
           <dialog ref={copyDialog} onClose={() => setManualLink("")} aria-labelledby="public-link-title"
-            className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-lg backdrop:bg-neutral-950/30">
+            className="panel-enter m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-lg backdrop:bg-neutral-950/30">
             <h2 id="public-link-title" className="font-semibold">Copy your public link</h2>
             <p className="mt-2 text-sm text-neutral-600">Copy the address below to share your page.</p>
             <input aria-label="Public page URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()}
@@ -494,7 +494,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             {section === "settings" && notice && (
               <div
                 role="status"
-                className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                className="interaction-feedback mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
               >
                 <Check className="size-4" />
                 {notice}
@@ -525,7 +525,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                         className="landing-metal-rim dashboard-metal-action h-11 gap-2 rounded-full px-4 font-semibold shadow-md"
                         onClick={() => void copyProfileUrl()}
                       >
-                        {isCopied ? <Check /> : <Copy />}
+                        {isCopied ? <Check className="interaction-feedback" /> : <Copy />}
                         {isCopied ? "Link copied" : "Copy link"}
                       </Button>
                     </div>
@@ -572,7 +572,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                     {(!profile.profilePhoto || !profile.bio?.trim()) && (
                       <div className="mt-6 grid gap-3 rounded-2xl border border-neutral-200 bg-neutral-100/75 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ffdf00] text-lg font-black text-neutral-950">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-(--yellow) text-lg font-black text-neutral-950">
                             P
                           </span>
                           <div className="min-w-0">

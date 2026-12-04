@@ -154,7 +154,7 @@ export function MockCheckoutFlow({
       </div>
       {loading && (
         <p role="status" className="flex items-center gap-2 text-sm text-neutral-600">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading checkout…
+          <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> Loading checkout…
         </p>
       )}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -193,7 +193,7 @@ export function MockCheckoutFlow({
           <div className="grid gap-1.5">
             <Button type="button" disabled={processing || !option} onClick={() => void decide("pay")}
               className="creator-support-submit landing-metal-rim min-h-12 rounded-full whitespace-normal">
-              {processing && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+              {processing && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}
               {processing ? "Processing…" : `Confirm support · ${amount}`}
             </Button>
             <Button type="button" variant="outline" disabled={processing} onClick={() => void decide("cancel")} className={secondaryAction}>

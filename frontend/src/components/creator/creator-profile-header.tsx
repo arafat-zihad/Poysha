@@ -38,10 +38,10 @@ export function CreatorProfileHeader({ profile }: { profile: PublicCreatorProfil
       aria-labelledby="creator-name"
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 sm:gap-4">
-        <div className="landing-metal-rim size-16 self-center rounded-full p-0.5 sm:size-[108px]">
+        <div className="landing-metal-rim brand-rim-detail size-16 self-center rounded-full p-0.5 sm:size-[108px]">
           {profile.profilePhoto && !imageUnavailable ? (
             <Image
-              className="size-full rounded-full bg-[#ffdf00] object-cover"
+              className="size-full rounded-full bg-(--yellow) object-cover"
               src={profile.profilePhoto}
               alt={`${profile.fullName}'s profile`}
               width={136}
@@ -86,7 +86,7 @@ export function CreatorProfileHeader({ profile }: { profile: PublicCreatorProfil
           aria-label={copied ? "Page link copied" : "Share creator page"}
           title={copied ? "Link copied" : "Share page"}
         >
-          {copied ? <Check /> : <Share2 />}
+          {copied ? <Check className="interaction-feedback" /> : <Share2 />}
         </Button>
       </div>
       <p role="status" className={shareNotice ? "text-sm text-neutral-700" : "sr-only"}>

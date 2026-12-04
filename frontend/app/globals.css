@@ -7,10 +7,12 @@
   --ink: #0b0b0f;
   --muted: #68686f;
   --line: #e9e9e9;
+  --metal-edge-subtle: linear-gradient(155deg, #c0c6ce, #f4f5f7 26%, #d5d9df 60%, #b9c0ca);
+  --metal-edge-accent: linear-gradient(155deg, #737a85, #eef0f3 19%, #a3aab4 41%, #f8f9fa 53%, #bec4cc 72%, #727a86);
+  --feedback-duration: 160ms;
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
   color: var(--ink);
@@ -20,6 +22,26 @@ body {
 }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+
+  .interaction-feedback, dialog.panel-enter[open] {
+    animation: interaction-enter var(--feedback-duration) ease-out;
+  }
+
+  [data-slot="accordion-content"] {
+    height: var(--accordion-panel-height);
+    transition: height var(--feedback-duration) ease-out;
+  }
+
+  [data-slot="accordion-content"]:is([data-starting-style], [data-ending-style]) { height: 0; }
+}
+
+@keyframes interaction-enter {
+  from { opacity: 0.72; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .site-nav { padding: 14px 24px 0; }
 .nav-inner {
@@ -108,17 +130,19 @@ button, input { font: inherit; }
 .username-box input:focus { outline: none; }
 
 .landing-metal-rim {
+  --metal-edge: var(--metal-edge-subtle);
   border: var(--metal-rim-width, 2px) solid transparent;
   background:
     linear-gradient(var(--metal-fill, #fff), var(--metal-fill, #fff)) padding-box,
-    linear-gradient(155deg, #737a85, #eef0f3 19%, #a3aab4 41%, #f8f9fa 53%, #bec4cc 72%, #727a86) border-box;
+    var(--metal-edge) border-box;
 }
 
 .landing-metal-rim.dashboard-metal-subtle {
   border-width: 1px;
-  background-image:
-    linear-gradient(var(--metal-fill, #fff), var(--metal-fill, #fff)),
-    linear-gradient(155deg, #a8aeb8, #f0f2f5 19%, #c1c7cf 41%, #fafbfc 53%, #d6dae0 72%, #a8aeb8);
+}
+
+.landing-metal-rim:is(.hero-button, .cta-button, .auth-submit, .creator-support-submit, .dashboard-metal-action, .dashboard-payout-action, .brand-rim-detail) {
+  --metal-edge: var(--metal-edge-accent);
 }
 
 .dashboard-nav-link {
@@ -162,6 +186,7 @@ button, input { font: inherit; }
 }
 
 @media (forced-colors: active) {
+  .landing-metal-rim:is(.hero-button, .cta-button, .auth-submit, .creator-support-submit),
   .dashboard-nav-link[aria-current="page"],
   .dashboard-metal-action,
   .dashboard-payout-action {

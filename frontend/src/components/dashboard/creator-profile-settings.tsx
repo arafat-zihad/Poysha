@@ -185,7 +185,7 @@ export function CreatorProfileSettings({
               </div>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" size="icon" aria-label={isCopied ? "Public link copied" : "Copy public link"} onClick={onCopy}>
-                  {isCopied ? <Check /> : <Copy />}
+                  {isCopied ? <Check className="interaction-feedback" /> : <Copy />}
                 </Button>
                 <Button variant="outline" size="icon" aria-label="View public page" nativeButton={false}
                   render={<Link href={`/${encodeURIComponent(profile.username ?? "")}`} />}>
@@ -200,7 +200,7 @@ export function CreatorProfileSettings({
         {saveError && <p role="alert" className="basis-full text-sm text-red-800">{saveError}</p>}
         <p role="status" className="text-sm text-neutral-600">{dirty ? "Unsaved changes" : ""}</p>
         <Button type="submit" disabled={!canSave} className="landing-metal-rim dashboard-metal-action min-h-11 px-5">
-          {isSaving && <LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+          {isSaving && <LoaderCircle className="motion-safe:animate-spin" />}
           {isSaving ? "Saving…" : "Save changes"}
         </Button>
       </div>

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -248,29 +249,52 @@ function Status({ status }: { status: AdminCreator["status"] }) {
   </span>;
 }
 
-function Creators() {
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [before, setBefore] = useState<number | null>(null);
-  const params = new URLSearchParams({ q: search, status });
+type CreatorFilters = { search: string; status: string; before: number | null };
+
+function readCreatorFilters(params: Pick<URLSearchParams, "get">): CreatorFilters {
+  const status = params.get("status");
+  const cursor = params.get("before") ?? "";
+  const before = Number(cursor);
+  return {
+    search: params.get("q")?.trim().slice(0, 100) ?? "",
+    status: status === "active" || status === "suspended" ? status : "",
+    before: /^\d+$/.test(cursor) && Number.isSafeInteger(before) && before > 0 ? before : null,
+  };
+}
+
+function creatorFilterQuery({ search, status, before }: CreatorFilters) {
+  const params = new URLSearchParams();
+  if (search) params.set("q", search);
+  if (status) params.set("status", status);
   if (before !== null) params.set("before", String(before));
-  const { data, error, retry } = useAdminData<AdminPage<AdminCreator>>(`/creators?${params}`);
+  return params.size ? `?${params}` : "";
+}
+
+function Creators() {
+  const filters = readCreatorFilters(useSearchParams());
+  const { search, status, before } = filters;
+  const query = creatorFilterQuery(filters);
+  const { data, error, retry } = useAdminData<AdminPage<AdminCreator>>(`/creators${query}`);
+
+  function apply(next: CreatorFilters) {
+    const nextQuery = creatorFilterQuery(next);
+    if (nextQuery !== query) window.history.pushState(null, "", `/admin/creators${nextQuery}`);
+  }
 
   return (
     <Panel title="Find a creator" icon={Users}>
       <form className="mb-5 flex flex-wrap items-center gap-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3" onSubmit={(event) => {
         event.preventDefault();
-        setBefore(null);
-        setSearch(query.trim());
+        const fields = new FormData(event.currentTarget);
+        apply({ search: String(fields.get("q") ?? "").trim().slice(0, 100), status, before: null });
       }}>
         <div className="relative w-full sm:max-w-xs">
           <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-500" />
-          <Input aria-label="Search creators" placeholder="Name, username or email" value={query}
-            onChange={(event) => setQuery(event.target.value)} maxLength={100} className="h-9 pl-9" />
+          <Input key={search} name="q" aria-label="Search creators" placeholder="Name, username or email"
+            defaultValue={search} maxLength={100} className="h-9 pl-9" />
         </div>
         <select aria-label="Account status" className={selectField}
-          value={status} onChange={(event) => { setStatus(event.target.value); setBefore(null); }}>
+          value={status} onChange={(event) => apply({ search, status: event.target.value, before: null })}>
           <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
         </select>
         <Button type="submit" className={primary}>Search</Button>
@@ -288,21 +312,21 @@ function Creators() {
                     <div className="flex min-w-0 items-center gap-3">
                       <AdminCreatorAvatar creator={creator} size={36} className="size-9 bg-(--yellow-soft) text-xs text-(--ink)" />
                       <div className="min-w-0">
-                        <Link href={`/admin/creators/${creator.id}`} className="font-semibold text-neutral-950 hover:underline">{creator.fullName}</Link>
+                        <Link href={`/admin/creators/${creator.id}${query}`} className="font-semibold text-neutral-950 hover:underline">{creator.fullName}</Link>
                         <span className="block break-all text-xs font-normal text-neutral-500">@{creator.username} · {creator.email}</span>
                       </div>
                     </div>
                   </th>
                   <td className="self-center sm:px-4 sm:py-3"><Status status={creator.status} /></td>
                   <td className="self-center pt-2 text-xs text-neutral-600 sm:whitespace-nowrap sm:px-4 sm:py-3"><span className="mr-1 sm:hidden">Joined</span>{displayDate(creator.createdAt)}</td>
-                  <td className="pt-2 text-right sm:px-4 sm:py-3"><Link href={`/admin/creators/${creator.id}`} aria-label={`Open ${creator.fullName}`} className="inline-grid size-8 place-items-center rounded-lg border border-neutral-200"><ArrowRight aria-hidden="true" className="size-4" /></Link></td>
+                  <td className="pt-2 text-right sm:px-4 sm:py-3"><Link href={`/admin/creators/${creator.id}${query}`} aria-label={`Open ${creator.fullName}`} className="inline-grid size-8 place-items-center rounded-lg border border-neutral-200"><ArrowRight aria-hidden="true" className="size-4" /></Link></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : <EmptyState icon={Users} title="No matching creators." />}
-      <Pager before={before} next={data?.next} change={setBefore} />
+      <Pager before={before} next={data?.next} change={(cursor) => apply({ search, status, before: cursor })} />
     </Panel>
   );
 }
@@ -377,7 +401,7 @@ function TransactionRow({ row, kind, path }: { row: FinancialRecord; kind: keyof
               <p className="font-semibold tabular-nums">{money.format(row.amount as `${number}`)}</p>
               <p className="text-xs capitalize text-neutral-500">{row.status}</p>
             </div>
-            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-600 transition-transform group-open:rotate-90"><ChevronRight className="size-3.5" /></span>
+            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-600 motion-safe:transition-transform group-open:rotate-90"><ChevronRight className="size-3.5" /></span>
           </div>
         </summary>
         <dl className="mb-3 grid gap-3 rounded-xl bg-neutral-50 p-4 text-sm sm:grid-cols-2">
@@ -702,7 +726,7 @@ function CreatorSessions({ id, revoked }: { id: number; revoked: () => void }) {
         <Textarea id="session-revocation-reason" required maxLength={400} rows={2} value={reason}
           disabled={busy} onChange={(event) => setReason(event.target.value)} />
         {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-        {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
+        {notice && <p role="status" className="interaction-feedback text-sm text-emerald-800">{notice}</p>}
         <Button type="submit" variant="outline" className={`${outlined} w-fit`} disabled={busy || !reason.trim()}>
           {busy ? "Revoking…" : "Revoke all sessions"}
         </Button>
@@ -891,6 +915,7 @@ function ManagedProfile({ id, saved }: { id: number; saved: () => void }) {
 }
 
 function CreatorDetails({ id }: { id: number }) {
+  const query = creatorFilterQuery(readCreatorFilters(useSearchParams()));
   const [tab, setTab] = useState<(typeof detailTabs)[number]>("Profile");
   const result = useAdminData<CreatorDetail>(`/creators/${id}?summary=1`);
   const [reason, setReason] = useState("");
@@ -918,8 +943,8 @@ function CreatorDetails({ id }: { id: number }) {
   }
   return (
     <div className="grid grid-cols-1 gap-5">
-      <Button variant="outline" className={`${outlined} w-fit`} nativeButton={false} render={<Link href="/admin/creators" />}><ArrowLeft aria-hidden="true" /> All creators</Button>
-      {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
+      <Button variant="outline" className={`${outlined} w-fit`} nativeButton={false} render={<Link href={`/admin/creators${query}`} />}><ArrowLeft aria-hidden="true" /> All creators</Button>
+      {notice && <p role="status" className="interaction-feedback text-sm text-emerald-800">{notice}</p>}
       {!data ? <LoadState {...result} /> : (
         <>
           <Card className="landing-metal-rim dashboard-metal-subtle rounded-3xl py-4 shadow-sm ring-0 sm:py-5">
@@ -1068,7 +1093,7 @@ function Platform() {
   const [notice, setNotice] = useState("");
   return (
     <div className="grid gap-4">
-      {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
+      {notice && <p role="status" className="interaction-feedback text-sm text-emerald-800">{notice}</p>}
       {result.data ? <PlatformForm key={result.data.version} settings={result.data} reload={result.retry} saved={() => {
         setNotice("Platform settings saved.");
         result.retry();
