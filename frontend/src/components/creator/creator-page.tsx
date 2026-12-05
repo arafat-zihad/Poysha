@@ -41,7 +41,7 @@ export function CreatorPage({ profile }: { profile: PublicCreatorProfile }) {
           key={profile.username}
           creatorName={profile.fullName}
           username={profile.username}
-          mockCheckoutEnabled={profile.mockCheckoutEnabled}
+          checkoutAvailable={profile.checkoutAvailable}
           checkoutPaused={profile.checkoutPaused}
         />
       </aside>

@@ -113,6 +113,13 @@
       "when": 1796502251622,
       "tag": "0015_owner_setup_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796507313258,
+      "tag": "0016_shurjopay_sandbox",
+      "breakpoints": true
     }
   ]
 }

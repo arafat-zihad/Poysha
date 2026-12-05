@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { MockCheckoutPage } from "@/src/components/creator/mock-checkout-page";
+import { ShurjopayCheckoutResult } from "@/src/components/creator/shurjopay-checkout-result";
 
 export const metadata: Metadata = {
-  title: "Test checkout | Poysha",
+  title: "ShurjoPay checkout | Poysha",
   robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <MockCheckoutPage />;
+  return <ShurjopayCheckoutResult />;
 }

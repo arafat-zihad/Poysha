@@ -1,6 +1,7 @@
 const { and, eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
-const { mockCheckoutEnabled, mockSupportCount } = require("../config/mock-payments");
+const { mockSupportCount } = require("../config/mock-payments");
+const { sandboxEnabled } = require("../services/shurjopay-sandbox");
 const { accountActivity, creatorEarnings, creatorProfiles, users } = require("../db/schema");
 const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorProfile } = require("../services/creator-profile");
 
@@ -143,7 +144,7 @@ const getPublicProfile = async (req, res) => {
 
     return res.status(200).json({
       message: "Creator page retrieved successfully.",
-      data: { ...profile, mockCheckoutEnabled, checkoutPaused: req.platformControls.checkoutPolicy !== "open" },
+      data: { ...profile, checkoutAvailable: sandboxEnabled, checkoutPaused: req.platformControls.checkoutPolicy !== "open" },
     });
   } catch (error) {
     console.error("Get public profile error:", error);

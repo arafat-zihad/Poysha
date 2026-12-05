@@ -1,0 +1,1 @@
+ALTER TABLE "mock_payments" ADD COLUMN "shurjopay_order_id" varchar(128);

@@ -79,7 +79,7 @@ export type PublicCreatorProfile = Omit<
 > & {
   username: string;
   supporters: number;
-  mockCheckoutEnabled: boolean;
+  checkoutAvailable: boolean;
   checkoutPaused: boolean;
 };
 
@@ -111,34 +111,30 @@ export function getCreatorSupporters(page: number, signal: AbortSignal) {
   return request<CreatorSupportersPage>(`/api/creator/earnings/supporters?page=${page}`, { signal, cache: "no-store" });
 }
 
-export type MockCheckout = {
+export type ShurjopayCheckout = {
   amount: string;
   status: "pending" | "completed" | "cancelled" | "expired";
   username: string;
   creatorName: string;
 };
 
-export function createMockCheckout(input: {
+export function createShurjopayCheckout(input: {
   username: string;
   amount: string;
   supporterName: string;
   message: string;
   agreed: boolean;
 }) {
-  return request<{ id: string }>("/api/mock-payments", {
+  return request<{ checkoutUrl: string }>("/api/mock-payments", {
     method: "POST",
     body: JSON.stringify(input),
   });
 }
 
-export function getMockCheckout(id: string, signal: AbortSignal) {
-  return request<MockCheckout>(`/api/mock-payments/${encodeURIComponent(id)}`, { signal, cache: "no-store" });
-}
-
-export function finishMockCheckout(id: string, action: "pay" | "cancel") {
-  return request<MockCheckout>(`/api/mock-payments/${encodeURIComponent(id)}`, {
-    method: "POST",
-    body: JSON.stringify({ action }),
+export async function verifyShurjopaySandbox(id: string, signal: AbortSignal) {
+  if (!id) throw new ApiError("Checkout not found.", 404);
+  return request<ShurjopayCheckout>(`/api/mock-payments/${encodeURIComponent(id)}/shurjopay/verify`, {
+    method: "POST", signal,
   });
 }
 

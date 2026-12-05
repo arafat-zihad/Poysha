@@ -230,6 +230,7 @@ const mockPayments = pgTable(
     paymentFeeAmount: numeric("payment_fee_amount", { precision: 12, scale: 2 }).notNull().default("0"),
     supporterName: varchar("supporter_name", { length: 80 }),
     message: varchar("message", { length: 300 }),
+    shurjopayOrderId: varchar("shurjopay_order_id", { length: 128 }),
     status: varchar("status", { length: 20 }).notNull().default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true, mode: "date" }),
