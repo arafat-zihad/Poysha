@@ -7,6 +7,7 @@ const { operationsDirectory, readRecord, readRuns, writeRecord } = require("./op
 
 const intervalMs = 30_000;
 const healthFile = "health.json";
+const onDemand = process.env.HEALTH_MONITOR_MODE === "on-demand";
 let snapshot;
 let pending;
 let storageWarning = false;
@@ -79,6 +80,7 @@ function refreshHealth() {
 }
 
 function startHealthMonitor() {
+  if (onDemand) return;
   void refreshHealth();
   const timer = setInterval(() => void refreshHealth(), intervalMs);
   timer.unref();
@@ -86,7 +88,7 @@ function startHealthMonitor() {
 }
 
 async function readSystemHealth() {
-  const current = snapshot ?? await refreshHealth();
+  const current = !onDemand && snapshot ? snapshot : await refreshHealth();
   return { ...current, uptimeSeconds: Math.floor(process.uptime()), historyStorageAvailable: !storageWarning };
 }
 

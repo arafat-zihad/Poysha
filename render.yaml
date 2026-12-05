@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://json.schemastore.org/render-blueprint.json
+services:
+  - type: web
+    name: poysha-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health/live
+    domains:
+      - api.poysha.bd
+    envVars:
+      - key: NODE_VERSION
+        value: "24.x"
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        value: https://poysha.bd
+      - key: HEALTH_MONITOR_MODE
+        value: on-demand
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_TLS_MODE
+        value: verify-full
+      - key: DB_TLS_CA_FILE
+        value: system
+      - key: DB_HOST
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_TOTP_KEY
+        sync: false

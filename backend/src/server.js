@@ -102,6 +102,6 @@ const PORT = process.env.PORT || 5001;
 
 const server = app.listen(PORT, () => {
   const stopHealthMonitor = startHealthMonitor();
-  server.once("close", stopHealthMonitor);
+  if (stopHealthMonitor) server.once("close", stopHealthMonitor);
   console.log(`Server running on http://localhost:${PORT}`);
 });

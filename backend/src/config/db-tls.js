@@ -13,12 +13,12 @@ if (mode === "disable" && !local) {
   throw new Error("Remote PostgreSQL connections require DB_TLS_MODE=verify-full.");
 }
 if (mode === "verify-full" && !caPath) {
-  throw new Error("DB_TLS_CA_FILE must point to the PostgreSQL CA certificate for verify-full.");
+  throw new Error("Set DB_TLS_CA_FILE to a PostgreSQL CA bundle path or to system for verify-full.");
 }
 
 const ssl = mode === "verify-full" ? {
   rejectUnauthorized: true,
-  ca: readFileSync(caPath, "utf8"),
+  ...(caPath === "system" ? {} : { ca: readFileSync(caPath, "utf8") }),
 } : false;
 const backupTlsEnv = mode === "verify-full"
   ? { PGSSLMODE: mode, PGSSLROOTCERT: caPath }

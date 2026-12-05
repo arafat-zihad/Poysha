@@ -1,0 +1,54 @@
+# Deploy Poysha
+
+Use Vercel for `https://poysha.bd`, Render for `https://api.poysha.bd`, and Neon for PostgreSQL. Keep Cloudflare as the DNS provider. Both app services deploy from the same GitHub repository. The examples put all three services in Singapore to reduce network latency between them.
+
+Vercel Hobby is for personal, non-commercial use. Render Free is suitable for previews and sleeps after 15 minutes without inbound traffic. Allow about a minute for the first request after a sleep. Use an appropriate production plan before running a commercial launch or relying on immediate API responses. [Vercel terms](https://vercel.com/legal/terms) · [Render Free limits](https://render.com/docs/free)
+
+## 1. Prepare Neon
+
+1. Create a project in AWS Asia Pacific (Singapore). For a new installation, use an empty branch. For a cutover with existing data, verify a backup and preserve the existing `ADMIN_TOTP_KEY` before migrating.
+2. In Neon's **Connect** dialog, select the branch, database, and role. Copy the **direct** hostname for migrations, owner provisioning, and PostgreSQL backups. Copy the **pooled** hostname for Render. Use the matching database name, user, password, and port `5432`. For a new production database, use a separate runtime role with the table and sequence permissions it needs if you have set up role grants.
+3. Use Node.js 24 and run `npm ci` from `backend`. In the same private terminal, set `DB_HOST` to the direct hostname and set `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_TLS_MODE=verify-full`, and `DB_TLS_CA_FILE=system`. The `system` value uses Node's trusted roots and keeps hostname verification enabled. A private CA can be supplied as an absolute PEM bundle path instead. If you use native PostgreSQL tools with `system`, use a current libpq that supports `sslrootcert=system` or provide a CA bundle path.
+4. Run `npm run migrate`. To create the first owner, set `FRONTEND_URL=https://poysha.bd`, set the same `ADMIN_TOTP_KEY` you will use on Render, and run `npm run admin:provision -- owner@example.com` with your actual owner email. Keep the authenticator setup private.
+
+For a fresh installation, generate `JWT_SECRET` and `ADMIN_TOTP_KEY` separately. Run this command once for each value and store the results in a password manager. Keep the TOTP key with your recovery material because it decrypts the owner enrollment in PostgreSQL. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling) · [Neon TLS](https://neon.com/docs/connect/connect-securely)
+
+```sh
+node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))'
+```
+
+## 2. Deploy Express to Render
+
+1. Push the deployment preparation to GitHub. In Render, create a **Blueprint** from the repository and branch you intend to deploy. The root `render.yaml` defines one Node web service rooted in `backend`, with `npm ci`, `npm start`, and the `/api/health/live` health check. It uses the Free instance type. If you already have a Render API service, apply those settings to that service to avoid creating a duplicate.
+2. Fill the prompted `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` with the Neon connection details for the pooled endpoint. Add `JWT_SECRET` and `ADMIN_TOTP_KEY`. The blueprint supplies `NODE_ENV=production`, `FRONTEND_URL=https://poysha.bd`, verified TLS, and on-demand health checks. Add secrets in Render's environment settings and keep them out of GitHub.
+3. When the service is live, check `/api/health/live` and `/api/platform/status` on its `onrender.com` URL. The first checks the running process. The second confirms the API can read the migrated database. Use Render logs to diagnose failures before connecting the frontend.
+
+Use **Admin → System health** to check PostgreSQL and Chokh on demand. Render Free has an ephemeral filesystem, including the owner console's local recovery history. Run `npm run backup:create` and `npm run backup:verify` from a trusted machine with the PostgreSQL tools and store the archives and run records off-host. The owner console on Render will only show recovery records present on that instance. [Render Blueprints](https://render.com/docs/blueprint-spec) · [Poysha recovery commands](backend/README.md#system-health-and-recovery)
+
+## 3. Deploy Next.js to Vercel
+
+1. Import the same repository into Vercel. Choose `frontend` as the **Root Directory**, **Next.js** as the framework, and **Node.js 24.x** as the runtime. The project configuration selects `sin1` for server rendering.
+2. Set the Production variable `NEXT_PUBLIC_API_URL=https://api.poysha.bd` before the first production build. Next.js embeds this value in the browser bundle. Build a new deployment after changing it. Use the dashboard's generated `vercel.app` URL for initial frontend checks and the custom domain for credentialed browser checks.
+3. Add `poysha.bd` in the project's **Domains** tab. If you also add `www.poysha.bd`, configure Vercel to redirect it to the apex so browser requests always originate from the one hostname allowed by Express.
+
+If using Chokh, set the matching `NEXT_PUBLIC_CHOKH_URL` and `NEXT_PUBLIC_CHOKH_SITE_ID` on Vercel and Render. Add `CHOKH_PROXY_SECRET` on Vercel and `CHOKH_API_KEY` on Render. Use a reachable HTTPS Chokh instance and follow the signed forwarding setup in the frontend README. For a deployment without Chokh, leave its variables unset. [Vercel monorepos](https://vercel.com/docs/monorepos) · [Vercel regions](https://vercel.com/docs/functions/configuring-functions/region) · [Chokh setup](frontend/README.md#chokh-analytics)
+
+## 4. Connect the Cloudflare DNS records
+
+Keep the current Cloudflare nameservers. Record the previous targets for `@`, `www`, and `api` before changing any active records. Use the exact values provided by the hosting dashboards. Start with **DNS only** (gray cloud) for these records so Vercel and Render can verify domain ownership and provision HTTPS certificates. Existing Cloudflare edge certificates do not replace the provider certificates.
+
+| Cloudflare record | Destination |
+|---|---|
+| `@` | The apex record shown in Vercel's Domains tab |
+| `api` | CNAME to the API service's exact `onrender.com` hostname |
+| `www` | The CNAME shown in Vercel if you added the redirect domain |
+
+Add any ownership TXT records the providers request. Clean up conflicting records only for the names you are moving. Preserve mail records and other subdomains. Verify that both providers show valid certificates before testing sign-in. [Vercel custom domains](https://vercel.com/docs/domains/set-up-custom-domain) · [Render and Cloudflare DNS](https://render.com/docs/configure-cloudflare-dns)
+
+## 5. Verify before inviting creators
+
+- Check that `https://api.poysha.bd/api/health/live` and `https://api.poysha.bd/api/platform/status` return JSON over HTTPS.
+- On `https://poysha.bd`, use a test creator to claim a username, sign up, save a profile, and open its public URL in a private window. Check the share preview and sign out. Test owner login with MFA and check the System health panel. The direct HTTPS API uses host-only cookies under `api.poysha.bd` and credentialed CORS for `https://poysha.bd`.
+- Confirm Render's trusted ingress configuration before opening registrations. Login and signup rate limits use Express's `req.ip`. If trusted proxy IPs or CIDRs are available for your service, configure `TRUSTED_PROXY_CIDRS` and verify that different clients get separate limits. Verify that a caller-supplied forwarding header cannot change the resolved client address. [Render client IP guidance](https://render.com/articles/how-render-handles-ddos-attacks) · [Express proxy settings](https://expressjs.com/en/guide/behind-proxies.html)
+- Repeat the landing, sign-in, and public page checks after Render has spun down. Measure the cold start separately from an already-running API. Monitor Neon compute and storage in its console. [Neon pricing](https://neon.com/pricing)
+- For later releases with schema changes, coordinate migration and application rollout before Git-triggered deploys. Verify the migration on a branch or disposable database first, take a backup, and deploy the compatible API and frontend in the required order.

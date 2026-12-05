@@ -14,7 +14,7 @@ The frontend defaults to `http://localhost:5001` for API requests. For another A
 
 Auth attempt limits are shared across API instances using PostgreSQL. If Express runs behind a reverse proxy, set `TRUSTED_PROXY_CIDRS` to the exact proxy IPs or networks you operate and ensure the edge overwrites client forwarding headers. Leave it empty for direct traffic.
 
-Remote PostgreSQL hosts require certificate and hostname verification. Set `DB_TLS_CA_FILE` to an absolute path for the CA certificate and use the hostname from the database certificate in `DB_HOST`. Local Unix sockets and loopback hosts can use `DB_TLS_MODE=disable`.
+Remote PostgreSQL hosts require certificate and hostname verification. Set `DB_TLS_CA_FILE=system` to use the runtime's trusted roots for a public CA, or set it to an absolute path for a CA bundle. Use the hostname from the database certificate in `DB_HOST`. Local Unix sockets and loopback hosts can use `DB_TLS_MODE=disable`. For the hosted setup, see the [Poysha deployment guide](../DEPLOYMENT.md).
 
 ## Creator endpoints
 
@@ -72,7 +72,7 @@ Deploy this as a coordinated cutover. Pause API instances and any payment worker
 
 ## System health and recovery
 
-Open **Admin → System health** to see the latest API, PostgreSQL, and Chokh reporting checks and prior failure times. The backend samples every 30 seconds while it is running. Chokh is checked with the configured site and read-only reporting credentials. Detailed health and recovery reports require owner sign-in. The public `GET /api/health/live` endpoint reports API reachability only.
+Open **Admin → System health** to see the latest API, PostgreSQL, and Chokh reporting checks and prior failure times. The backend samples every 30 seconds by default. Set `HEALTH_MONITOR_MODE=on-demand` to sample only when the owner console requests a health report, which lets Neon sleep during inactivity. Chokh is checked with the configured site and read-only reporting credentials. Detailed health and recovery reports require owner sign-in. The public `GET /api/health/live` endpoint reports API reachability only.
 
 Run these commands from `backend` on the Poysha host with PostgreSQL's native tools on `PATH`:
 
