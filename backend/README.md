@@ -58,9 +58,17 @@ The future gateway adapter should use `src/services/support-payments.js` from tr
 
 1. Persist a checkout intent with `createPaymentIntent` before sending the supporter to the gateway. Reuse the same intent UUID as the merchant order ID on retries. Use the returned immutable payment terms to initiate the provider request.
 2. Authenticate provider notifications and validate capture against the merchant account, order ID, amount, and currency on the server. Pass only independently verified captured-payment details to `recordVerifiedCapture`.
-3. Treat an exact replay as already recorded. Send review results to Finance for investigation. Eligible captures create one pending creator earnings entry in the same PostgreSQL transaction. Bank settlement, payouts, and refunds are separate integration work.
+3. Treat an exact replay as already recorded. Send review results to Finance for investigation. Eligible captures create one pending creator earnings entry for the full captured amount in the same PostgreSQL transaction. Bank settlement, payouts, and refunds are separate integration work.
 
 No gateway or public confirmation endpoint is configured. Simulated support stays in `mock_payments` and appears separately from recorded earnings on the creator dashboard. Enable simulation explicitly with `ENABLE_MOCK_CHECKOUT=true` on a separate development or test database. The flag is ignored in production.
+
+## Withdrawal fees
+
+New withdrawals reserve the full requested amount and record a 2.5% fee on that amount, rounded to the nearest paisa. The owner sends the displayed payout amount and enters the transfer reference where required. The overview counts fees from paid withdrawals by their approval date in Bangladesh time, including withdrawals funded through mock checkout.
+
+Migration `0014` preserves existing ledger and withdrawal amounts. It identifies historical support fees by matching verified credits to the previous net calculation and retains the previous simulated credits. It records the historical allocation of previously charged credits for older payouts. Requests created with that allocation keep their original fee and payout amounts.
+
+Deploy this as a coordinated cutover. Pause API instances and any payment workers running the old code, back up the database, apply the migration, then start the updated backend and frontend together.
 
 ## System health and recovery
 

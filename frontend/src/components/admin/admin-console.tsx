@@ -221,7 +221,7 @@ function Traffic({ path, overviewDays }: { path: string; overviewDays?: number }
 
 function Overview() {
   const [days, setDays] = useState(7);
-  const { data, error, retry } = useAdminData<AdminOverview>(`/overview?days=${days}`);
+  const { data, error, retry } = useAdminData<AdminOverview>(`/overview?days=${days}`, 15_000);
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -232,13 +232,16 @@ function Overview() {
         <div className="grid gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 xl:gap-4">
           <Metric label="Creator accounts" icon={Users} value={integer.format(data.creators)} />
           <Metric label="Suspended creators" icon={UserRoundX} value={integer.format(data.suspended)} />
-          <Metric label="All creators’ earnings" icon={Wallet} value={overviewMoney.format(data.creatorEarnings as `${number}`)}
-            detail="Gross completed support" />
-          <Metric label="Poysha’s earnings" icon={CreditCard} value={overviewMoney.format(data.poyshaEarnings as `${number}`)}
-            detail="2.5% per completed payment" />
+          <Metric label="Support received" icon={Wallet} value={overviewMoney.format(data.creatorEarnings as `${number}`)}
+            detail="Completed support payments" />
+          <Metric label="Poysha’s withdrawal earnings" icon={CreditCard}
+            value={overviewMoney.format(data.poyshaEarnings as `${number}`)}
+            detail="Fees collected on paid withdrawals" />
         </div>
       ) : <div className={`${panelStyle} px-4 sm:px-6`}><LoadState error={error} retry={retry} /></div>}
-      {data?.includesMockPayments && <p className="text-xs text-(--muted)">Earnings include mock payments in this environment.</p>}
+      {!!data && Number(data.legacySupportFees) > 0 && <p className="text-xs text-(--muted)">
+        Historical support fees totaled {withdrawalCurrency(data.legacySupportFees)} in this period.
+      </p>}
       <Traffic path="/traffic" overviewDays={days} />
     </>
   );
@@ -564,7 +567,7 @@ function WithdrawalApproval({ row, onApproved }: { row: OwnerWithdrawal; onAppro
     {!row.simulated && <div className="grid flex-1 gap-2">
       <Label htmlFor={`payout-reference-${row.id}`}>Transfer reference</Label>
       <Input id={`payout-reference-${row.id}`} value={reference} required maxLength={100} disabled={busy}
-        onChange={event => setReference(event.target.value)} placeholder="Enter after sending payment" />
+        onChange={event => setReference(event.target.value)} placeholder="Enter after sending the payout" />
     </div>}
     <Button type="submit" className={primary} disabled={busy || (!row.simulated && !reference.trim())}>
       {busy ? "Approving…" : "Approve withdrawal"}
@@ -596,10 +599,18 @@ function OwnerWithdrawals() {
                 <p className="mt-1 text-xs text-neutral-600">Requested {displayDate(row.createdAt)} · #{row.id}</p>
               </div>
               <div className="text-right">
-                <p className="text-lg font-semibold tabular-nums">{withdrawalCurrency(row.amount)}</p>
-                <p className="text-xs text-neutral-600">{row.simulated ? "Simulated payout" : "Manual payout"}</p>
+                <p className="text-lg font-semibold tabular-nums">{withdrawalCurrency(row.payoutAmount)}</p>
+                <p className="text-xs text-neutral-600">{row.status === "paid" ? "Amount sent" : "Amount to send"}</p>
               </div>
             </div>
+            <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <div><dt className="text-neutral-600">Requested</dt><dd className="tabular-nums">{withdrawalCurrency(row.requestedAmount)}</dd></div>
+              <div><dt className="text-neutral-600">{row.status === "paid" ? "Withdrawal fee collected" : "Withdrawal fee on payout"}</dt><dd className="tabular-nums">{withdrawalCurrency(row.feeAmount)}</dd></div>
+              {Number(row.previouslyChargedAmount) > 0 && <div>
+                <dt className="text-neutral-600">Credit already charged a support fee</dt>
+                <dd className="tabular-nums">{withdrawalCurrency(row.previouslyChargedAmount)}</dd>
+              </div>}
+            </dl>
             <p className="break-all text-sm text-neutral-700">{withdrawalMethods[row.method]}{row.bank ? ` · ${row.bank}` : ""} · {row.account}</p>
             {row.status === "pending" ? <WithdrawalApproval row={row} onApproved={() => {
               setNotice("Withdrawal marked paid.");

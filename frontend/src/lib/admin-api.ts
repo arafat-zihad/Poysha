@@ -62,7 +62,7 @@ export type AdminOverview = {
   suspended: number;
   creatorEarnings: string;
   poyshaEarnings: string;
-  includesMockPayments: boolean;
+  legacySupportFees: string;
 };
 
 export type AdminEvent = { id: number; action: string; createdAt: string };

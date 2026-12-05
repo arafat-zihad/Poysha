@@ -1,11 +1,9 @@
 const { sql } = require("drizzle-orm");
 
+const withdrawalFeeBasisPoints = 250;
+
 function platformFee(grossAmount) {
-  return sql`ROUND(${grossAmount}::numeric * 0.025, 2)`;
+  return sql`ROUND(${grossAmount}::numeric * ${withdrawalFeeBasisPoints}::numeric / 10000, 2)`;
 }
 
-function netCreatorCredit(grossAmount) {
-  return sql`(${grossAmount}::numeric - ${platformFee(grossAmount)})`;
-}
-
-module.exports = { platformFee, netCreatorCredit };
+module.exports = { platformFee, withdrawalFeeBasisPoints };

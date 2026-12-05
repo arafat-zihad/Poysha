@@ -164,6 +164,7 @@ const creatorEarnings = pgTable(
     paymentId: uuid("payment_id").references(() => supportPayments.id, { onDelete: "restrict" }),
 
     amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    paymentFeeAmount: numeric("payment_fee_amount", { precision: 12, scale: 2 }).notNull().default("0"),
 
     status: varchar("status", { length: 20 }).notNull().default("pending"),
 
@@ -178,6 +179,7 @@ const creatorEarnings = pgTable(
     index("creator_earnings_creator_profile_idx").on(table.creatorProfileId),
     uniqueIndex("creator_earnings_payment_idx").on(table.paymentId),
     check("creator_earnings_amount_check", sql`${table.amount} >= 0`),
+    check("creator_earnings_payment_fee_check", sql`${table.paymentFeeAmount} >= 0`),
     check(
       "creator_earnings_status_check",
       sql`${table.status} IN ('pending', 'available', 'paid')`,
@@ -191,6 +193,8 @@ const withdrawals = pgTable("withdrawals", {
   creatorProfileId: bigint("creator_profile_id", { mode: "number" }).notNull()
     .references(() => creatorProfiles.id, { onDelete: "restrict" }),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  feeAmount: numeric("fee_amount", { precision: 14, scale: 2 }),
+  previouslyChargedAmount: numeric("previously_charged_amount", { precision: 14, scale: 2 }).notNull().default("0"),
   simulated: boolean("simulated").notNull(),
   status: varchar("status", { length: 10 }).notNull().default("pending"),
   method: varchar("method", { length: 10 }).notNull(),
@@ -206,6 +210,9 @@ const withdrawals = pgTable("withdrawals", {
   uniqueIndex("withdrawals_pending_idx").on(table.creatorProfileId, table.simulated)
     .where(sql`${table.status} = 'pending'`),
   check("withdrawals_amount_check", sql`${table.amount} > 0`),
+  check("withdrawals_fee_check", sql`
+    ${table.previouslyChargedAmount} BETWEEN 0 AND ${table.amount}
+    AND (${table.feeAmount} IS NULL OR ${table.feeAmount} = ROUND((${table.amount} - ${table.previouslyChargedAmount}) * 0.025, 2))`),
   check("withdrawals_method_check", sql`${table.method} IN ('bkash', 'nagad', 'rocket', 'bank')`),
   check("withdrawals_state_check", sql`
     (${table.status} = 'pending' AND ${table.reviewedAt} IS NULL AND ${table.reviewedBy} IS NULL AND ${table.reference} IS NULL)
@@ -220,6 +227,7 @@ const mockPayments = pgTable(
     creatorProfileId: bigint("creator_profile_id", { mode: "number" })
       .notNull().references(() => creatorProfiles.id, { onDelete: "cascade" }),
     amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    paymentFeeAmount: numeric("payment_fee_amount", { precision: 12, scale: 2 }).notNull().default("0"),
     supporterName: varchar("supporter_name", { length: 80 }),
     message: varchar("message", { length: 300 }),
     status: varchar("status", { length: 20 }).notNull().default("pending"),
@@ -230,6 +238,7 @@ const mockPayments = pgTable(
   (table) => [
     index("mock_payments_creator_status_idx").on(table.creatorProfileId, table.status),
     check("mock_payments_amount_check", sql`${table.amount} > 0`),
+    check("mock_payments_payment_fee_check", sql`${table.paymentFeeAmount} BETWEEN 0 AND ${table.amount}`),
     check("mock_payments_status_check", sql`${table.status} IN ('pending', 'completed', 'cancelled')`),
   ],
 );

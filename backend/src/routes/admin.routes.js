@@ -14,7 +14,6 @@ const {
 const { readCreatorAnalytics, readSiteAnalytics } = require("../services/chokh-analytics");
 const { readFinancialRecords, showFinancialPage, showPaymentFindings } = require("../services/admin-finance");
 const { mockCheckoutEnabled } = require("../config/mock-payments");
-const { platformFee } = require("../services/platform-fee");
 const { readCreatorTimeline } = require("../services/creator-timeline");
 const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorProfile, ownerProfileActions } = require("../services/creator-profile");
 const { readSystemHealth, readRecoveryHistory } = require("../services/system-health");
@@ -132,12 +131,12 @@ router.get("/overview", async (req, res) => {
                 - (${days - 1}::int * interval '1 day')) AT TIME ZONE 'Asia/Dhaka') AS start_at,
              statement_timestamp() AS end_at
     ), completed AS (
-      SELECT amount, false AS simulated
+      SELECT amount
       FROM support_payments, bounds
       WHERE status = 'confirmed' AND confirmed_at >= start_at AND confirmed_at <= end_at
       ${mockCheckoutEnabled ? sql`
         UNION ALL
-        SELECT amount, true AS simulated
+        SELECT amount
         FROM mock_payments, bounds
         WHERE status = 'completed' AND resolved_at >= start_at AND resolved_at <= end_at
       ` : sql.empty()}
@@ -146,8 +145,13 @@ router.get("/overview", async (req, res) => {
       (SELECT count(*)::int FROM users WHERE role = 'creator') AS "creators",
       (SELECT count(*)::int FROM users WHERE role = 'creator' AND status = 'suspended') AS "suspended",
       COALESCE(SUM(amount), 0)::text AS "creatorEarnings",
-      COALESCE(SUM(${platformFee(sql`amount`)}), 0)::text AS "poyshaEarnings",
-      COALESCE(bool_or(simulated), false) AS "includesMockPayments"
+      COALESCE((SELECT SUM(fee_amount) FROM withdrawals, bounds
+        WHERE status = 'paid' AND reviewed_at >= start_at AND reviewed_at <= end_at), 0)::text AS "poyshaEarnings",
+      COALESCE((SELECT SUM(credit.payment_fee_amount)
+        FROM creator_earnings AS credit JOIN support_payments AS payment ON payment.id = credit.payment_id
+        CROSS JOIN bounds
+        WHERE payment.status = 'confirmed'
+          AND payment.confirmed_at >= start_at AND payment.confirmed_at <= end_at), 0)::text AS "legacySupportFees"
     FROM completed
   `);
   return res.json({ data });

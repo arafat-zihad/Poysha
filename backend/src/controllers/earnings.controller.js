@@ -3,7 +3,7 @@ const { eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { mockCheckoutEnabled, mockSupportCount, mockSupportAmount, mockCreatorCredit } = require("../config/mock-payments");
 const { creatorEarnings, creatorProfiles } = require("../db/schema");
-const { availableWithdrawalBalance } = require("../services/withdrawals");
+const { availableWithdrawalBalance, paidWithdrawalBalance } = require("../services/withdrawals");
 
 const supportersPageSize = 20;
 
@@ -56,7 +56,7 @@ const getEarningsSummary = async (req, res) => {
       .select({
         pendingAmount: sql`COALESCE(SUM(CASE WHEN ${creatorEarnings.status} = 'pending' THEN ${creatorEarnings.amount} ELSE 0 END), 0)::text`,
         availableAmount: availableWithdrawalBalance(),
-        paidAmount: sql`COALESCE(SUM(CASE WHEN ${creatorEarnings.status} = 'paid' THEN ${creatorEarnings.amount} ELSE 0 END), 0)::text`,
+        paidAmount: paidWithdrawalBalance(),
         totalEarned: sql`(COALESCE(SUM(${creatorEarnings.amount}), 0) + ${mockCreatorCredit})::text`,
         supporters: sql`COUNT(${creatorEarnings.id})::int`,
         simulatedSupport: sql`${mockSupportAmount}::text`,

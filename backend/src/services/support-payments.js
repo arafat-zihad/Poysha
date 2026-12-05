@@ -3,7 +3,6 @@ const { and, eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { creatorEarnings, creatorProfiles, paymentReconciliation, supportPayments, users } = require("../db/schema");
 const { readControls } = require("./platform-controls");
-const { netCreatorCredit } = require("./platform-fee");
 
 const paymentIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const providerPattern = /^[a-z][a-z0-9_-]{0,31}$/;
@@ -99,7 +98,7 @@ async function recordVerifiedCapture({ id, provider, reference, amount, currency
 
     await tx.insert(creatorEarnings).values({
       creatorProfileId: payment.creatorProfileId, paymentId: payment.id,
-      amount: netCreatorCredit(payment.amount), status: "pending",
+      amount: payment.amount, status: "pending",
     });
     return { result: "confirmed" };
   });

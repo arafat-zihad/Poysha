@@ -99,6 +99,13 @@
       "when": 1796468020332,
       "tag": "0013_reserve_join_username",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796481476471,
+      "tag": "0014_withdrawal_fees",
+      "breakpoints": true
     }
   ]
 }

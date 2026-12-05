@@ -2,6 +2,7 @@ const { and, desc, eq, lt, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { mockCheckoutEnabled, mockCreatorCredit } = require("../config/mock-payments");
 const { adminAuditLogs, creatorEarnings, creatorProfiles, users, withdrawals } = require("../db/schema");
+const { platformFee, withdrawalFeeBasisPoints } = require("./platform-fee");
 
 const pageSize = 25;
 
@@ -26,11 +27,15 @@ function creatorQuery(connection, userId) {
 
 function ledgerAmount(status) {
   return sql`COALESCE((SELECT SUM(${creatorEarnings.amount}) FROM ${creatorEarnings}
-    WHERE ${creatorEarnings.creatorProfileId} = ${creatorProfiles.id} AND ${creatorEarnings.status} = ${status}), 0)`;
+    WHERE ${creatorEarnings.creatorProfileId} = ${creatorProfiles.id}
+      AND ${creatorEarnings.status} = ${status}), 0)`;
 }
 
-function withdrawalAmount(status) {
-  return sql`COALESCE((SELECT SUM(${withdrawals.amount}) FROM ${withdrawals}
+const withdrawalFee = sql`COALESCE(${withdrawals.feeAmount}, 0)`;
+const payoutAmount = sql`(${withdrawals.amount} - ${withdrawalFee})`;
+
+function withdrawalAmount(status, amount = withdrawals.amount) {
+  return sql`COALESCE((SELECT SUM(${amount}) FROM ${withdrawals}
     WHERE ${withdrawals.creatorProfileId} = ${creatorProfiles.id} AND ${withdrawals.simulated} = ${mockCheckoutEnabled}
       AND ${withdrawals.status} = ${status}), 0)`;
 }
@@ -40,13 +45,16 @@ function availableWithdrawalBalance() {
   return sql`GREATEST(0, ${credit} - ${withdrawalAmount("pending")} - ${withdrawalAmount("paid")})::text`;
 }
 
+function paidWithdrawalBalance() {
+  const historicalPayouts = mockCheckoutEnabled ? sql`0` : ledgerAmount("paid");
+  return sql`(${withdrawalAmount("paid", payoutAmount)} + ${historicalPayouts})::text`;
+}
+
 async function readBalances(connection, profileId) {
-  const pending = withdrawalAmount("pending");
-  const paid = withdrawalAmount("paid");
   const [balances] = await connection.select({
     available: availableWithdrawalBalance(),
-    pending: sql`${pending}::text`,
-    paid: sql`(${paid} + ${mockCheckoutEnabled ? sql`0` : ledgerAmount("paid")})::text`,
+    pending: sql`${withdrawalAmount("pending")}::text`,
+    paid: paidWithdrawalBalance(),
     onHold: sql`(${mockCheckoutEnabled ? sql`0` : ledgerAmount("pending")})::text`,
   }).from(creatorProfiles).where(eq(creatorProfiles.id, profileId));
   return balances;
@@ -57,8 +65,13 @@ function cents(value) {
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
 }
 
-const transactionFields = {
+const requestFields = {
   id: withdrawals.id, amount: withdrawals.amount, status: withdrawals.status,
+  feeAmount: sql`${withdrawalFee}::text`, payoutAmount: sql`${payoutAmount}::text`,
+};
+
+const transactionFields = {
+  ...requestFields,
   method: withdrawals.method, createdAt: withdrawals.createdAt, reviewedAt: withdrawals.reviewedAt,
 };
 
@@ -71,12 +84,16 @@ function readCreatorWithdrawals(userId, before) {
     const [creator] = await creatorQuery(tx, userId);
     if (!creator) return null;
     const scope = and(eq(withdrawals.creatorProfileId, creator.id), eq(withdrawals.simulated, mockCheckoutEnabled));
-    const [pending] = await tx.select({ id: withdrawals.id }).from(withdrawals)
+    const [pending] = await tx.select(requestFields).from(withdrawals)
       .where(and(scope, eq(withdrawals.status, "pending"))).limit(1);
     const rows = await tx.select({ ...transactionFields, accountLast4: sql`right(${withdrawals.account}, 4)` })
       .from(withdrawals).where(and(scope, before ? lt(withdrawals.id, before) : undefined))
       .orderBy(desc(withdrawals.id)).limit(pageSize + 1);
-    return { balances: await readBalances(tx, creator.id), hasPending: !!pending, ...page(rows) };
+    return {
+      balances: await readBalances(tx, creator.id),
+      hasPending: !!pending, pendingWithdrawal: pending ?? null,
+      feeBasisPoints: withdrawalFeeBasisPoints, ...page(rows),
+    };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
@@ -86,11 +103,15 @@ function requestWithdrawal(user, input) {
     if (!creator) return "missing";
     if (creator.status !== "active") return "suspended";
     if (creator.sessionVersion !== user.sessionVersion) return "session";
-    const [existing] = await tx.select().from(withdrawals).where(eq(withdrawals.requestKey, input.requestKey));
+    const [existing] = await tx.select({
+      ...requestFields, creatorProfileId: withdrawals.creatorProfileId, simulated: withdrawals.simulated,
+      method: withdrawals.method, account: withdrawals.account, bank: withdrawals.bank,
+    }).from(withdrawals).where(eq(withdrawals.requestKey, input.requestKey));
     if (existing) {
       return existing.creatorProfileId === creator.id && existing.simulated === mockCheckoutEnabled &&
         ["amount", "method", "account", "bank"].every((field) => existing[field] === input[field])
-        ? { id: existing.id, status: existing.status } : "conflict";
+        ? { id: existing.id, status: existing.status, amount: existing.amount,
+          feeAmount: existing.feeAmount, payoutAmount: existing.payoutAmount } : "conflict";
     }
     const [pending] = await tx.select({ id: withdrawals.id }).from(withdrawals).where(and(
       eq(withdrawals.creatorProfileId, creator.id), eq(withdrawals.simulated, mockCheckoutEnabled), eq(withdrawals.status, "pending"),
@@ -98,15 +119,21 @@ function requestWithdrawal(user, input) {
     if (pending) return "pending";
     const { available } = await readBalances(tx, creator.id);
     if (cents(input.amount) > cents(available)) return "balance";
-    const [created] = await tx.insert(withdrawals).values({ ...input, creatorProfileId: creator.id, simulated: mockCheckoutEnabled })
-      .onConflictDoNothing().returning({ id: withdrawals.id, status: withdrawals.status });
+    const [created] = await tx.insert(withdrawals).values({
+      ...input, creatorProfileId: creator.id, simulated: mockCheckoutEnabled,
+      feeAmount: platformFee(input.amount),
+    }).onConflictDoNothing().returning(requestFields);
     return created ?? "conflict";
   });
 }
 
 async function readOwnerWithdrawals(status, before) {
   const rows = await db.select({
-    ...transactionFields, simulated: withdrawals.simulated, account: withdrawals.account,
+    ...transactionFields,
+    // Previous owner clients use amount as the amount to send.
+    amount: requestFields.payoutAmount, requestedAmount: withdrawals.amount,
+    previouslyChargedAmount: withdrawals.previouslyChargedAmount,
+    simulated: withdrawals.simulated, account: withdrawals.account,
     bank: withdrawals.bank, reference: withdrawals.reference, creator: users.fullName, creatorId: users.id,
   }).from(withdrawals).innerJoin(creatorProfiles, eq(withdrawals.creatorProfileId, creatorProfiles.id))
     .innerJoin(users, eq(users.id, creatorProfiles.userId))
@@ -136,4 +163,7 @@ function approveWithdrawal(id, ownerId, reference) {
   });
 }
 
-module.exports = { availableWithdrawalBalance, parseWithdrawal, readCreatorWithdrawals, requestWithdrawal, readOwnerWithdrawals, approveWithdrawal };
+module.exports = {
+  availableWithdrawalBalance, paidWithdrawalBalance, parseWithdrawal, readCreatorWithdrawals,
+  requestWithdrawal, readOwnerWithdrawals, approveWithdrawal,
+};

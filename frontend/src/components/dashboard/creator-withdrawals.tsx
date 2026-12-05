@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DashboardSectionHeading } from "./dashboard-section-heading";
-import { getWithdrawals, submitWithdrawal, withdrawalCurrency, withdrawalMethods,
+import { getWithdrawals, previewWithdrawal, submitWithdrawal, withdrawalCurrency, withdrawalMethods,
   type CreatorWithdrawals, type WithdrawalMethod } from "@/src/lib/withdrawals";
 
 const date = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
@@ -75,6 +75,8 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
   const blocked = !data || loadError || busy || refreshingBalance || pending || noBalance;
   const amountError = !validAmount ? "Enter an amount greater than zero with up to two decimal places." :
     Number(cleanAmount) > Number(data?.balances.available ?? 0) ? "That amount exceeds your available balance." : "";
+  const summary = pending ? data?.pendingWithdrawal : data && validAmount
+    ? previewWithdrawal(cleanAmount, data.feeBasisPoints) : null;
   const bankError = method === "bank" && !bank.trim() ? "Enter the bank name." : "";
   const accountError = method === "bank"
     ? (/^\d{6,32}$/.test(destination) ? "" : "Enter a bank account number with 6 to 32 digits.")
@@ -199,11 +201,24 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
           <CardContent className="grid gap-4 px-5 sm:px-6">
             <div className="flex items-center gap-2 text-sm text-neutral-300">
               {pending ? <Clock3 className="size-4" aria-hidden="true" /> : <Wallet className="size-4" aria-hidden="true" />}
-              {pending ? "Awaiting approval" : "Requested payout"}
+              <h2 className="font-semibold text-white">Withdrawal summary</h2>
             </div>
-            <p className="text-[1.75rem] font-bold tracking-tight tabular-nums sm:text-[2rem]">
-              {pending && data && Number(data.balances.pending) > 0 ? withdrawalCurrency(data.balances.pending) : validAmount ? withdrawalCurrency(cleanAmount) : "৳ —"}
-            </p>
+            <dl className="grid gap-2.5 text-sm text-neutral-300">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt>Requested amount</dt>
+                <dd className="tabular-nums text-white">{withdrawalCurrency(summary?.amount ?? "0")}</dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt>Platform cost{data && !pending ? ` (${data.feeBasisPoints / 100}%)` : ""}</dt>
+                <dd className="tabular-nums text-white">
+                  {summary && Number(summary.feeAmount) > 0 ? "−" : ""}{withdrawalCurrency(summary?.feeAmount ?? "0")}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-neutral-700 pt-3 text-white">
+                <dt className="font-semibold">Total payout</dt>
+                <dd className="break-all text-2xl font-bold tracking-tight tabular-nums">{withdrawalCurrency(summary?.payoutAmount ?? "0")}</dd>
+              </div>
+            </dl>
             <Button type="submit" disabled={blocked} className="landing-metal-rim dashboard-payout-action h-12 w-full rounded-xl text-base font-semibold">
               {busy ? "Submitting…" : refreshingBalance && !loadError ? "Updating balance…" : pending ? "Pending approval" : "Withdraw"}
               {!blocked && <ArrowRight aria-hidden="true" />}
@@ -222,7 +237,7 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
             {history.rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div><p className="font-medium">{withdrawalMethods[row.method]} · •••• {row.accountLast4}</p>
                 <p className="text-sm text-neutral-600">{date.format(new Date(row.createdAt))}</p></div>
-              <div className="text-right"><p className="font-semibold">{withdrawalCurrency(row.amount)}</p>
+              <div className="text-right"><p className="font-semibold">{withdrawalCurrency(row.payoutAmount)}</p>
                 <p className="text-sm text-neutral-600">{row.status === "paid" ? "Paid" : "Pending approval"}</p></div>
             </li>)}
           </ul> : <p role="status" className="text-sm text-neutral-600">{history ? "No withdrawals on this page." : loadError ? "History unavailable." : "Loading withdrawal history…"}</p>}
