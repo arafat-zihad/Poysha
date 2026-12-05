@@ -2,18 +2,35 @@ const { createInterface } = require("node:readline/promises");
 const { Writable } = require("node:stream");
 const { randomBytes } = require("node:crypto");
 const bcrypt = require("bcryptjs");
-const { eq, sql } = require("drizzle-orm");
 const { db, pool } = require("../src/config/db");
-const { users, adminCredentials, adminAuditLogs } = require("../src/db/schema");
-const { mfaKey, encryptTotp, encodeTotpSecret } = require("../src/services/admin-auth");
+const { mfaKey, encodeTotpSecret } = require("../src/services/admin-auth");
+const {
+  createOwner, inviteLifetimeHours, issueOwnerSetup, lockOwnerEnrollment, passwordRequirement, validOwnerPassword,
+} = require("../src/services/owner-setup");
 
 async function main() {
-  const email = process.argv[2]?.trim().toLowerCase();
-  if (process.argv.length !== 3 || !email || email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("Usage: npm run admin:provision -- owner@example.com");
+  const [address, option, ...extra] = process.argv.slice(2);
+  const email = address?.trim().toLowerCase();
+  if (extra.length || (option !== undefined && option !== "--invite") ||
+      !email || email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("Usage: npm run admin:provision -- owner@example.com [--invite]");
   }
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("Run this command in a private interactive terminal.");
   mfaKey();
+
+  if (option === "--invite") {
+    const frontend = URL.parse(process.env.FRONTEND_URL ?? "");
+    const localHttp = process.env.NODE_ENV !== "production" && frontend?.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(frontend.hostname);
+    if (frontend?.protocol !== "https:" && !localHttp) {
+      throw new Error("Set FRONTEND_URL to the HTTPS address for the owner console.");
+    }
+    const link = new URL("/admin/setup", frontend.origin);
+    link.hash = await issueOwnerSetup(email);
+    console.log(`Share this single-use setup link privately with ${email}. It expires in ${inviteLifetimeHours} hours.`);
+    console.log(link.href);
+    return;
+  }
 
   process.stdout.write("Choose an owner password (12 characters minimum): ");
   const terminal = createInterface({
@@ -28,26 +45,15 @@ async function main() {
     terminal.close();
     process.stdout.write("\n");
   }
-  if (password.length < 12 || Buffer.byteLength(password) > 72) {
-    throw new Error("The password must be at least 12 characters and at most 72 UTF-8 bytes.");
-  }
+  if (!validOwnerPassword(password)) throw new Error(passwordRequirement);
 
   const secret = randomBytes(20);
   const passwordHash = await bcrypt.hash(password, 12);
   await db.transaction(async (tx) => {
-    // Prevent concurrent provisioning from creating multiple owners.
-    await tx.execute(sql`LOCK TABLE ${adminCredentials} IN SHARE ROW EXCLUSIVE MODE`);
-    const [existing] = await tx.select({ userId: adminCredentials.userId }).from(adminCredentials).limit(1);
-    if (existing) throw new Error("An owner is already enrolled.");
-    const [account] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-    if (account) throw new Error("Choose an email that is not already registered.");
-    const [owner] = await tx.insert(users).values({
-      email, passwordHash, fullName: "Poysha Owner", role: "admin",
-    }).returning({ id: users.id });
-    await tx.insert(adminCredentials).values({
-      userId: owner.id, encryptedTotpSecret: encryptTotp(secret, owner.id),
-    });
-    await tx.insert(adminAuditLogs).values({ actorUserId: owner.id, action: "owner.provisioned" });
+    if (!await lockOwnerEnrollment(tx)) throw new Error("An owner is already enrolled.");
+    if (!await createOwner(tx, { email, passwordHash, secret })) {
+      throw new Error("Choose an email that is not already registered.");
+    }
   });
   console.log("Add this setup key to your authenticator app as a time-based account.");
   console.log(encodeTotpSecret(secret));

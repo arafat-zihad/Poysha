@@ -151,6 +151,16 @@ export function signInOwner(input: { email: string; password: string; code: stri
   return request<Owner>("/api/admin/session", { method: "POST", body: JSON.stringify(input) });
 }
 
+export type OwnerSetup = { email: string; setupKey: string; qrCode: string };
+
+export function readOwnerSetup(inviteToken: string, signal: AbortSignal) {
+  return request<OwnerSetup>("/api/admin/setup", { method: "POST", body: JSON.stringify({ inviteToken }), signal, cache: "no-store" });
+}
+
+export function completeOwnerSetup(input: { inviteToken: string; password: string; code: string }) {
+  return request<Owner>("/api/admin/setup/complete", { method: "POST", body: JSON.stringify(input), cache: "no-store" });
+}
+
 export function signOutOwner() {
   return request<null>("/api/admin/logout", { method: "POST" });
 }

@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const { randomBytes } = require("node:crypto");
 const { and, desc, eq, gt, inArray, lt, sql } = require("drizzle-orm");
+const QRCode = require("qrcode");
 const { db } = require("../config/db");
 const { isFrontendRequest } = require("../middleware/frontend-origin");
 const {
@@ -9,8 +10,9 @@ const {
 } = require("../db/schema");
 const { readControls } = require("../services/platform-controls");
 const {
-  adminCookieOptions, cookieName, decryptTotp, sessionHash, sessionLifetime, verifyTotp,
+  adminCookieOptions, cookieName, decryptTotp, encodeTotpSecret, sessionHash, sessionLifetime, verifyTotp,
 } = require("../services/admin-auth");
+const { completeOwnerSetup, passwordRequirement, readOwnerSetup, validOwnerPassword } = require("../services/owner-setup");
 const { readCreatorAnalytics, readSiteAnalytics } = require("../services/chokh-analytics");
 const { readFinancialRecords, showFinancialPage, showPaymentFindings } = require("../services/admin-finance");
 const { mockCheckoutEnabled } = require("../config/mock-payments");
@@ -38,10 +40,14 @@ router.use((req, res, next) => {
 
 router.post("/session", limitAuthAttempts("owner-login", 10, 300), async (req, res) => {
   const { email, password, code } = req.body ?? {};
-  if (typeof email !== "string" || email.length > 255 ||
-      typeof password !== "string" || !password || Buffer.byteLength(password) > 72 ||
-      typeof code !== "string" || !/^\d{6}$/.test(code)) {
-    return res.status(400).json({ message: "Enter your owner email, password and six-digit code." });
+  if (typeof email !== "string" || !email.trim() || email.length > 255) {
+    return res.status(400).json({ field: "email", message: "Enter your owner email address." });
+  }
+  if (typeof password !== "string" || !password || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ field: "password", message: "Enter your password using at most 72 UTF-8 bytes." });
+  }
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ field: "code", message: "Enter the 6-digit code from your authenticator app." });
   }
 
   const [owner] = await db.select({
@@ -81,6 +87,40 @@ router.post("/session", limitAuthAttempts("owner-login", 10, 300), async (req, r
 
   res.cookie(cookieName, token, { ...adminCookieOptions(), maxAge: sessionLifetime });
   return res.json({ data: { id: owner.id, fullName: owner.fullName } });
+});
+
+const setupUnavailable = "This setup link has expired, has already been used, or was replaced. Ask the person who invited you for a new link.";
+
+router.post("/setup", limitAuthAttempts("owner-setup-read", 20, 300), async (req, res) => {
+  const invite = await readOwnerSetup(req.body?.inviteToken);
+  if (!invite) return res.status(404).json({ message: setupUnavailable });
+
+  const setupKey = encodeTotpSecret(invite.secret);
+  const label = encodeURIComponent(`Poysha:${invite.email}`);
+  const uri = `otpauth://totp/${label}?secret=${setupKey}&issuer=Poysha`;
+  const qrCode = await QRCode.toDataURL(uri, { width: 224 });
+  return res.json({ data: { email: invite.email, setupKey, qrCode } });
+});
+
+router.post("/setup/complete", limitAuthAttempts("owner-setup-complete", 10, 300), async (req, res) => {
+  const { inviteToken, password, code } = req.body ?? {};
+  if (!validOwnerPassword(password)) {
+    return res.status(400).json({ field: "password", message: passwordRequirement });
+  }
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ field: "code", message: "Enter the 6-digit code from your authenticator app." });
+  }
+
+  const result = await completeOwnerSetup({ inviteToken, password, code });
+  if (result.status === "unavailable") return res.status(404).json({ message: setupUnavailable });
+  if (result.status === "email_in_use") {
+    return res.status(409).json({ message: "This email is already registered. Ask the person who invited you for a new link." });
+  }
+  if (result.status === "invalid_code") {
+    return res.status(400).json({ field: "code", message: "That code didn’t match. Enter the current code from your authenticator app." });
+  }
+  res.cookie(cookieName, result.token, { ...adminCookieOptions(), maxAge: sessionLifetime });
+  return res.status(201).json({ data: result.owner });
 });
 
 router.use(async (req, res, next) => {

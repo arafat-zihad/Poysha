@@ -106,6 +106,13 @@
       "when": 1796481476471,
       "tag": "0014_withdrawal_fees",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796502251622,
+      "tag": "0015_owner_setup_invites",
+      "breakpoints": true
     }
   ]
 }

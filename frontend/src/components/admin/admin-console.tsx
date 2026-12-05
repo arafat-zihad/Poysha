@@ -15,13 +15,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ViewsChart } from "@/src/components/analytics/views-chart";
-import { AuthHeader } from "@/src/components/auth/auth-header";
+import { OwnerAuthLayout, OwnerSignIn } from "./owner-auth";
 import { ApiError, request, type CreatorAnalytics } from "@/src/lib/api";
 import { preparePhoto } from "@/src/lib/profile-photo";
 import { normalizeUsername } from "@/src/lib/validations";
 import { confirmWithdrawal, withdrawalCurrency, withdrawalMethods, type OwnerWithdrawal } from "@/src/lib/withdrawals";
 import {
-  changeCreatorStatus, getFinanceCsv, readAdmin, revokeCreatorSessions, signInOwner, signOutOwner, updateManagedCreator, updatePlatformControls,
+  changeCreatorStatus, getFinanceCsv, readAdmin, revokeCreatorSessions, signOutOwner, updateManagedCreator, updatePlatformControls,
   type AdminCreator, type AdminEvent, type AdminOverview, type AdminPage, type FinancialPage, type FinancialRecord,
   type AuditEvent, type CreatorDetail, type CreatorTimelineEvent, type Owner, type PaymentFinding, type PlatformControls,
   type EditableCreatorProfile, type RecoveryHistory, type ServiceCheck, type SystemHealth,
@@ -1262,17 +1262,6 @@ function OwnerBrand() {
   );
 }
 
-function OwnerAuthLayout({ children }: { children: ReactNode }) {
-  return (
-    <main className="auth-page">
-      <AuthHeader />
-      <div className="auth-card-wrap">
-        <div className="auth-card landing-metal-rim">{children}</div>
-      </div>
-    </main>
-  );
-}
-
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase();
 }
@@ -1290,51 +1279,6 @@ function AdminCreatorAvatar({ creator, size, className }: {
           className="size-full object-cover" onError={() => setFailedSource(photo)} />
       ) : initials(creator.fullName)}
     </span>
-  );
-}
-
-function OwnerSignIn({ signedIn }: { signedIn: (owner: Owner) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const values = new FormData(event.currentTarget);
-    setBusy(true);
-    setError("");
-    try {
-      const { data } = await signInOwner({
-        email: String(values.get("email") ?? ""), password: String(values.get("password") ?? ""), code: String(values.get("code") ?? ""),
-      });
-      signedIn(data);
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <OwnerAuthLayout>
-      <h1>Owner sign-in</h1>
-      <p>Use your owner credentials and authenticator code.</p>
-      <form method="post" onSubmit={submit}>
-        <label>
-          Email
-          <input name="email" type="email" autoComplete="username" maxLength={255} required />
-        </label>
-        <label>
-          Password
-          <input name="password" type="password" autoComplete="current-password" required />
-        </label>
-        <label>
-          Authenticator code
-          <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
-            placeholder="6-digit code" className="tabular-nums" required />
-        </label>
-        {error && <div role="alert" className="auth-error">{error}</div>}
-        <button type="submit" disabled={busy} className="auth-submit landing-metal-rim">{busy ? "Signing in…" : "Sign in"}</button>
-      </form>
-    </OwnerAuthLayout>
   );
 }
 

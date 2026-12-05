@@ -70,6 +70,37 @@
   resize: vertical;
 }
 
+.owner-auth :is(input, button):focus-visible {
+  outline: 2px solid #586375;
+  outline-offset: 2px;
+}
+
+.owner-auth .password-field:focus-within {
+  outline: 2px solid #586375;
+  outline-offset: 2px;
+}
+
+.owner-auth .password-field :is(input, button):focus-visible {
+  outline-offset: -3px;
+}
+
+.owner-auth .password-field button {
+  flex-shrink: 0;
+}
+
+.owner-auth-hint,
+.owner-auth-field-error {
+  font-size: 0.8125rem;
+}
+
+.owner-auth-hint {
+  color: #52525b;
+}
+
+.owner-auth-field-error {
+  color: #b42318;
+}
+
 @media (forced-colors: active) {
   .admin-select {
     appearance: auto;

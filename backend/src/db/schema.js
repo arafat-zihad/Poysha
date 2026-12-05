@@ -251,6 +251,14 @@ const adminCredentials = pgTable("admin_credentials", {
   sessionExpiresAt: timestamp("session_expires_at", { withTimezone: true, mode: "date" }),
 }, (table) => [uniqueIndex("admin_credentials_session_hash_idx").on(table.sessionHash)]);
 
+const ownerSetupInvites = pgTable("owner_setup_invites", {
+  id: integer("id").primaryKey(),
+  email: varchar("email", { length: 255 }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  encryptedTotpSecret: text("encrypted_totp_secret").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+}, (table) => [check("owner_setup_invites_singleton", sql`${table.id} = 1`)]);
+
 const adminAuditLogs = pgTable("admin_audit_logs", {
   id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
   actorUserId: bigint("actor_user_id", { mode: "number" }).references(() => users.id, { onDelete: "set null" }),
@@ -306,6 +314,7 @@ module.exports = {
   mockPayments,
   withdrawals,
   adminCredentials,
+  ownerSetupInvites,
   adminAuditLogs,
   accountActivity,
   platformControls,
