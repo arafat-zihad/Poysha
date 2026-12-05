@@ -85,13 +85,13 @@ export function CreatorProfileSettings({
       <fieldset disabled={busy} className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Card className="min-w-0 gap-5 rounded-2xl border border-neutral-200 bg-white py-5 shadow-sm ring-0 sm:py-6">
           <CardHeader className="px-5 sm:px-6">
-            <CardTitle className="text-lg font-semibold">Public profile</CardTitle>
+            <CardTitle className="text-xl font-semibold">Public profile</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5 px-5 sm:px-6">
             <div className="grid gap-2">
               <Label htmlFor="settings-full-name">Full name</Label>
               <Input id="settings-full-name" autoComplete="name" required maxLength={100} value={fullName}
-                onChange={(event) => setFullName(event.target.value)} className="h-10 border-neutral-200" />
+                onChange={(event) => setFullName(event.target.value)} className="md:text-base h-10 border-neutral-200" />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="settings-username">Username</Label>
@@ -99,9 +99,9 @@ export function CreatorProfileSettings({
                 <span aria-hidden="true" className="absolute inset-y-0 left-3 grid place-items-center text-neutral-500">@</span>
                 <Input id="settings-username" autoComplete="off" required maxLength={30} pattern="[a-z0-9_]+"
                   aria-describedby="settings-username-help" value={username}
-                  onChange={(event) => setUsername(normalizeUsername(event.target.value))} className="h-10 border-neutral-200 pl-8" />
+                  onChange={(event) => setUsername(normalizeUsername(event.target.value))} className="md:text-base h-10 border-neutral-200 pl-8" />
               </div>
-              <p id="settings-username-help" className="text-xs leading-5 text-neutral-500">
+              <p id="settings-username-help" className="text-sm leading-5 text-neutral-500">
                 Changing your username gives you a new public link and starts analytics for the new link.
               </p>
             </div>
@@ -109,15 +109,15 @@ export function CreatorProfileSettings({
               <Label htmlFor="settings-bio">Bio</Label>
               <Textarea id="settings-bio" rows={2} maxLength={300} value={bio} aria-describedby="settings-bio-count"
                 onChange={(event) => setBio(event.target.value)} placeholder="Write a short introduction for under your name."
-                className="resize-y border-neutral-200 px-3 py-2" />
-              <p id="settings-bio-count" className="text-right text-xs text-neutral-500">{bio.length} / 300</p>
+                className="md:text-base resize-y border-neutral-200 px-3 py-2" />
+              <p id="settings-bio-count" className="text-right text-sm text-neutral-500">{bio.length} / 300</p>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="settings-about">About</Label>
               <Textarea id="settings-about" rows={5} maxLength={2000} value={about} aria-describedby="settings-about-count"
                 onChange={(event) => setAbout(event.target.value)} placeholder="Tell supporters more about your work."
-                className="min-h-28 resize-y border-neutral-200 px-3 py-2" />
-              <p id="settings-about-count" className="text-right text-xs text-neutral-500">{about.length} / 2000</p>
+                className="md:text-base min-h-28 resize-y border-neutral-200 px-3 py-2" />
+              <p id="settings-about-count" className="text-right text-sm text-neutral-500">{about.length} / 2000</p>
             </div>
           </CardContent>
         </Card>
@@ -125,7 +125,7 @@ export function CreatorProfileSettings({
         <div className="grid min-w-0 content-start gap-5">
           <Card className="min-w-0 gap-4 rounded-2xl border border-neutral-200 bg-white py-5 shadow-sm ring-0 sm:py-6">
             <CardHeader className="px-5 sm:px-6">
-              <CardTitle className="text-lg font-semibold">Profile photo</CardTitle>
+              <CardTitle className="text-xl font-semibold">Profile photo</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 px-5 sm:px-6">
               <div className="flex flex-wrap items-center gap-4">
@@ -161,7 +161,7 @@ export function CreatorProfileSettings({
               <div className="grid gap-2">
                 <Label htmlFor="settings-photo-url">Or use an image link</Label>
                 <Input id="settings-photo-url" type="url" placeholder="https://example.com/photo.jpg"
-                  value={photoUrl} className="h-10 border-neutral-200"
+                  value={photoUrl} className="md:text-base h-10 border-neutral-200"
                   aria-invalid={invalidLink || previewFailed} aria-describedby="settings-photo-status"
                   onChange={(event) => {
                     const value = event.target.value;
@@ -170,7 +170,7 @@ export function CreatorProfileSettings({
                     setPhotoUrl(value);
                     setPhotoError("");
                   }} />
-                <p id="settings-photo-status" role="status" className={`text-xs leading-5 ${photoError || invalidLink || previewFailed ? "text-red-700" : "text-neutral-500"}`}>
+                <p id="settings-photo-status" role="status" className={`text-sm leading-5 ${photoError || invalidLink || previewFailed ? "text-red-700" : "text-neutral-500"}`}>
                   {photoMessage || "JPG, PNG, or WebP up to 10 MB."}
                 </p>
               </div>
@@ -181,7 +181,7 @@ export function CreatorProfileSettings({
             <CardContent className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6">
               <div className="min-w-0">
                 <p className="font-semibold">Public page</p>
-                <p className="mt-1 break-all text-xs text-neutral-500">{publicUrl}</p>
+                <p className="mt-1 break-all text-sm text-neutral-500">{publicUrl}</p>
               </div>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" size="icon" aria-label={isCopied ? "Public link copied" : "Copy public link"} onClick={onCopy}>
@@ -199,7 +199,7 @@ export function CreatorProfileSettings({
       <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sm md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none">
         {saveError && <p role="alert" className="basis-full text-sm text-red-800">{saveError}</p>}
         <p role="status" className="text-sm text-neutral-600">{dirty ? "Unsaved changes" : ""}</p>
-        <Button type="submit" disabled={!canSave} className="landing-metal-rim dashboard-metal-action min-h-11 px-5">
+        <Button type="submit" disabled={!canSave} className="landing-metal-rim dashboard-metal-action min-h-11 px-5 text-base">
           {isSaving && <LoaderCircle className="motion-safe:animate-spin" />}
           {isSaving ? "Saving…" : "Save changes"}
         </Button>

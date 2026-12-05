@@ -36,10 +36,10 @@ function ReportHeading({ title, description, actions }: { title: string; descrip
     <header className="border-b border-slate-100 px-5 py-5">
       {actions ? (
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <h2 className="text-base font-bold tracking-tight">{title}</h2>
+          <h2 className="text-xl font-bold tracking-tight">{title}</h2>
           {actions}
         </div>
-      ) : <h2 className="text-base font-bold tracking-tight">{title}</h2>}
+      ) : <h2 className="text-xl font-bold tracking-tight">{title}</h2>}
       <p className="mt-1 text-sm text-slate-600">{description}</p>
     </header>
   );
@@ -49,7 +49,7 @@ function Metric({ value, label }: { value: number | null | undefined; label: Rea
   return (
     <div>
       {value === undefined ? <Skeleton className="h-8 w-10" /> : (
-        <p className="text-2xl font-bold leading-8 tabular-nums">{value === null ? "—" : numberFormat.format(value)}</p>
+        <p className="text-[1.75rem] font-bold leading-8 sm:text-[2rem] tabular-nums">{value === null ? "—" : numberFormat.format(value)}</p>
       )}
       <div className="mt-1 flex items-center gap-2 text-sm text-slate-600">{label}</div>
     </div>
@@ -80,7 +80,7 @@ function ComparisonCard({ title, description, column, rows, empty = "No data yet
       <ReportHeading title={title} description={description} />
       <div className="overflow-x-auto">
         <table aria-label={title} className="w-full min-w-[245px] text-sm">
-          <thead className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <thead className="border-b border-slate-100 text-sm font-bold uppercase tracking-wide text-slate-500">
             <tr>
               <th scope="col" className="px-5 py-3 text-left">{column}</th>
               <th scope="col" className="py-3 text-right">Views</th>
@@ -147,7 +147,7 @@ function SupportActivity({ data }: { data: AnalyticsData | undefined }) {
         : "Views and checkout activity in the last 7 days."} />
       <div className="overflow-x-auto">
         <table aria-label="Support activity" className="w-full min-w-[245px] text-sm">
-          <thead className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <thead className="border-b border-slate-100 text-sm font-bold uppercase tracking-wide text-slate-500">
             <tr>
               <th scope="col" className="px-5 py-3 text-left">Profile views</th>
               <th scope="col" className="py-3 text-right">Checkouts started</th>
@@ -171,7 +171,7 @@ function SupportActivity({ data }: { data: AnalyticsData | undefined }) {
 }
 
 const sharePlatforms = new Map([["facebook", "Facebook"], ["youtube", "YouTube"], ["instagram", "Instagram"]]);
-const reportSelectStyle = "h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700";
+const reportSelectStyle = "h-9 rounded-md border border-slate-200 bg-white px-2 text-base text-slate-700";
 
 function SharePerformance({ report, username }: { report: AnalyticsData["sharePerformance"] | undefined; username: string }) {
   const [group, setGroup] = useState<"sources" | "campaigns">("sources");
@@ -222,7 +222,7 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
       </div>
       <dialog ref={dialog} aria-labelledby={dialogTitle}
         className="panel-enter m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/30">
-        <h3 id={dialogTitle} className="text-base font-bold tracking-tight">Create a tracking link</h3>
+        <h3 id={dialogTitle} className="text-xl font-bold tracking-tight">Create a tracking link</h3>
         <form onSubmit={copyLink} className="mt-4 grid gap-3 text-sm">
           <div className="grid gap-1">
             <label htmlFor={platformField}>Platform</label>
@@ -231,13 +231,13 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
             </select>
           </div>
           <label className="grid gap-1">Campaign name (optional)
-            <Input name="campaign" maxLength={60} />
+            <Input className="md:text-base" name="campaign" maxLength={60} />
           </label>
           <p role="status" className="text-slate-600">{copyStatus ? <span className="interaction-feedback inline-block">{copyStatus}</span> : manualLink ? "Copy the address below to share your tracking link." : ""}</p>
-          {manualLink && <Input aria-label="Tracking link URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} />}
+          {manualLink && <Input className="md:text-base" aria-label="Tracking link URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Close</Button>
-            <Button type="submit">Copy link</Button>
+            <Button type="submit" className="text-base">Copy link</Button>
           </div>
         </form>
       </dialog>

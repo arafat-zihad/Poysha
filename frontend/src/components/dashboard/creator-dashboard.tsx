@@ -314,10 +314,10 @@ export function CreatorDashboard({ username }: { username: string }) {
       <main className="grid min-h-screen place-items-center bg-[#f7f7f8] px-5">
         <Card className="w-full max-w-md rounded-2xl border-neutral-200 bg-white p-2 shadow-sm">
           <CardContent className="px-6 py-10 text-center">
-            <h1 className="text-xl font-semibold text-neutral-950">
+            <h1 className="text-[1.75rem] font-semibold text-neutral-950 sm:text-[2rem]">
               We couldn&apos;t load your dashboard
             </h1>
-            <p className="mt-3 text-sm leading-6 text-neutral-500">
+            <p className="mt-3 text-base leading-6 text-neutral-500">
               {error || "Please log in and try again."}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -459,7 +459,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             <h2 id="public-link-title" className="font-semibold">Copy your public link</h2>
             <p className="mt-2 text-sm text-neutral-600">Copy the address below to share your page.</p>
             <input aria-label="Public page URL" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()}
-              className="mt-4 h-11 w-full rounded-lg border border-neutral-300 px-3 text-sm" />
+              className="mt-4 h-11 w-full rounded-lg border border-neutral-300 px-3 text-base" />
             <form method="dialog" className="mt-4 flex justify-end">
               <Button type="submit" variant="outline">Close</Button>
             </form>
@@ -492,7 +492,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                     <div className="flex min-w-0 items-center gap-4">
                       <ProfileAvatar profile={profile} className="size-14 text-lg ring-2 ring-neutral-200 sm:size-[62px]" />
                       <div className="min-w-0">
-                        <h2 className="break-words text-xl font-bold tracking-tight sm:text-[22px]">
+                        <h2 className="break-words text-xl font-bold tracking-tight">
                           Hi, {profile.fullName}
                         </h2>
                         <p className="mt-1 break-all text-sm text-neutral-500">
@@ -518,7 +518,7 @@ export function CreatorDashboard({ username }: { username: string }) {
 
                 <Card className="landing-metal-rim gap-0 rounded-3xl py-0 shadow-sm ring-0">
                   <CardHeader className="px-5 pb-0 pt-5 sm:px-8 sm:pt-8">
-                    <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
+                    <CardTitle className="text-xl font-bold tracking-tight">
                       Earnings
                     </CardTitle>
                   </CardHeader>
@@ -542,10 +542,10 @@ export function CreatorDashboard({ username }: { username: string }) {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                      <p className="break-all text-5xl font-bold leading-none tracking-tight tabular-nums sm:text-[54px]">
+                      <p className="break-all text-[1.75rem] font-bold leading-none tracking-tight tabular-nums sm:text-[2rem]">
                         {earnings ? withdrawalCurrency(earnings.availableAmount) : "—"}
                       </p>
-                      <p className="text-xs text-neutral-500 sm:text-sm">
+                      <p className="text-sm text-neutral-500">
                         Total earnings <span className="ml-1 font-semibold tabular-nums text-neutral-700">{earnings ? withdrawalCurrency(earnings.totalEarned) : "—"}</span>
                       </p>
                     </div>
@@ -563,7 +563,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                             <p className="text-sm font-semibold">
                               Make your Poysha page yours
                             </p>
-                            <p className="mt-1 text-xs leading-5 text-neutral-500">
+                            <p className="mt-1 text-sm leading-5 text-neutral-500">
                               Add a profile photo and bio so supporters know who they&apos;re cheering for.
                             </p>
                           </div>

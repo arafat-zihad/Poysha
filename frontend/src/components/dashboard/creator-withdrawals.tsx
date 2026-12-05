@@ -13,7 +13,7 @@ import { getWithdrawals, submitWithdrawal, withdrawalCurrency, withdrawalMethods
 
 const date = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
 const card = "gap-0 rounded-2xl border border-neutral-200 bg-white shadow-sm ring-0";
-const field = "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm";
+const field = "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-base md:text-base";
 
 function latinDigits(value: string) {
   return value.replace(/[০-৯]/g, digit => String(digit.charCodeAt(0) - "০".charCodeAt(0)));
@@ -136,7 +136,7 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
             key === "available" ? "landing-metal-rim" : "border-2 border-neutral-200 bg-white"
           }`}>
             <dt className="text-sm font-semibold text-neutral-700">{label}</dt>
-            <dd className="mt-1 break-words text-2xl font-bold tracking-tight tabular-nums">{data ? withdrawalCurrency(data.balances[key]) : "—"}</dd>
+            <dd className="mt-1 break-words text-[1.75rem] font-bold tracking-tight tabular-nums sm:text-[2rem]">{data ? withdrawalCurrency(data.balances[key]) : "—"}</dd>
           </div>
         ))}
       </dl>
@@ -155,7 +155,7 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
             <fieldset disabled={blocked} className="grid min-w-0 gap-6">
               <div className="grid gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label htmlFor="withdraw-amount" className="text-base font-semibold">Withdrawal amount</Label>
+                  <Label htmlFor="withdraw-amount" className="text-sm font-semibold">Withdrawal amount</Label>
                   <Button type="button" variant="outline" className="bg-white" onClick={() => setAmount(data?.balances.available ?? "")}>Withdraw all</Button>
                 </div>
                 <div className="flex items-center gap-3 rounded-xl border border-neutral-300 bg-neutral-50 px-4 text-2xl font-bold tabular-nums focus-within:border-neutral-600">
@@ -168,7 +168,7 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
                 {showValidation && amountError && <p id="withdraw-amount-error" role="alert" className="text-sm text-red-800">{amountError}</p>}
               </div>
               <div className="grid gap-3 border-t border-neutral-200 pt-5">
-                <Label htmlFor="withdraw-method" className="text-base font-semibold">Payout destination</Label>
+                <Label htmlFor="withdraw-method" className="text-sm font-semibold">Payout destination</Label>
                 <select id="withdraw-method" className={field} value={method} onChange={event => {
                   setMethod(event.target.value as WithdrawalMethod);
                   setAccount("");
@@ -187,7 +187,7 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
                     aria-describedby="withdraw-account-hint" aria-invalid={!!visibleAccountError}
                     value={account} onBlur={() => setAccountTouched(true)} onChange={event => setAccount(event.target.value)} className={field} />
                   <p id="withdraw-account-hint" role={visibleAccountError ? "alert" : undefined}
-                    className={`text-xs ${visibleAccountError ? "text-red-800" : "text-neutral-600"}`}>
+                    className={`text-sm ${visibleAccountError ? "text-red-800" : "text-neutral-600"}`}>
                     {visibleAccountError || (method === "bank" ? "Enter the account number." : "Use a Bangladesh mobile number starting with 01.")}
                   </p>
                 </div>
@@ -201,10 +201,10 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
               {pending ? <Clock3 className="size-4" aria-hidden="true" /> : <Wallet className="size-4" aria-hidden="true" />}
               {pending ? "Awaiting approval" : "Requested payout"}
             </div>
-            <p className="text-4xl font-bold tracking-tight tabular-nums">
+            <p className="text-[1.75rem] font-bold tracking-tight tabular-nums sm:text-[2rem]">
               {pending && data && Number(data.balances.pending) > 0 ? withdrawalCurrency(data.balances.pending) : validAmount ? withdrawalCurrency(cleanAmount) : "৳ —"}
             </p>
-            <Button type="submit" disabled={blocked} className="landing-metal-rim dashboard-payout-action h-12 w-full rounded-xl font-semibold">
+            <Button type="submit" disabled={blocked} className="landing-metal-rim dashboard-payout-action h-12 w-full rounded-xl text-base font-semibold">
               {busy ? "Submitting…" : refreshingBalance && !loadError ? "Updating balance…" : pending ? "Pending approval" : "Withdraw"}
               {!blocked && <ArrowRight aria-hidden="true" />}
             </Button>
@@ -217,13 +217,13 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
       </form>
       <Card className={card}>
         <CardContent className="grid gap-3 px-5 sm:px-7">
-          <h2 className="text-base font-semibold">Withdrawal history</h2>
+          <h2 className="text-xl font-semibold">Withdrawal history</h2>
           {history?.rows.length ? <ul className="divide-y divide-neutral-200">
             {history.rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div><p className="font-medium">{withdrawalMethods[row.method]} · •••• {row.accountLast4}</p>
-                <p className="text-xs text-neutral-600">{date.format(new Date(row.createdAt))}</p></div>
+                <p className="text-sm text-neutral-600">{date.format(new Date(row.createdAt))}</p></div>
               <div className="text-right"><p className="font-semibold">{withdrawalCurrency(row.amount)}</p>
-                <p className="text-xs text-neutral-600">{row.status === "paid" ? "Paid" : "Pending approval"}</p></div>
+                <p className="text-sm text-neutral-600">{row.status === "paid" ? "Paid" : "Pending approval"}</p></div>
             </li>)}
           </ul> : <p role="status" className="text-sm text-neutral-600">{history ? "No withdrawals on this page." : loadError ? "History unavailable." : "Loading withdrawal history…"}</p>}
           <div className="flex flex-wrap gap-2">

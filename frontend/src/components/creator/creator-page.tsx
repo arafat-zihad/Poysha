@@ -23,7 +23,7 @@ export function CreatorPageLayout({ children, loading = false }: {
         </nav>
         <Link
           className={cn(buttonVariants(), "creator-support-submit landing-metal-rim h-10 rounded-full px-5")}
-          href="/register"
+          href="/join"
         >
           Start your Poysha page <ArrowRight aria-hidden="true" className="size-4" />
         </Link>

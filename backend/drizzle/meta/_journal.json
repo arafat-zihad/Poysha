@@ -92,6 +92,13 @@
       "when": 1796056462449,
       "tag": "0012_auth_security",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796468020332,
+      "tag": "0013_reserve_join_username",
+      "breakpoints": true
     }
   ]
 }

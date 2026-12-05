@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ViewsChart } from "@/src/components/analytics/views-chart";
+import { AuthHeader } from "@/src/components/auth/auth-header";
 import { ApiError, request, type CreatorAnalytics } from "@/src/lib/api";
 import { preparePhoto } from "@/src/lib/profile-photo";
 import { normalizeUsername } from "@/src/lib/validations";
@@ -1253,7 +1254,7 @@ function OwnerBrand() {
 function OwnerAuthLayout({ children }: { children: ReactNode }) {
   return (
     <main className="auth-page">
-      <div className="auth-header"><OwnerBrand /></div>
+      <AuthHeader />
       <div className="auth-card-wrap">
         <div className="auth-card landing-metal-rim">{children}</div>
       </div>

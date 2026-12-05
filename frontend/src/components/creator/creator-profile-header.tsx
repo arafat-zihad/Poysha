@@ -61,13 +61,13 @@ export function CreatorProfileHeader({ profile }: { profile: PublicCreatorProfil
         </div>
 
         <div className="min-w-0 self-center">
-          <h1 id="creator-name" className="[overflow-wrap:anywhere] text-[22px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
+          <h1 id="creator-name" className="[overflow-wrap:anywhere] text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-[2rem]">
             {profile.fullName}
           </h1>
-          <p className="mt-1.5 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-neutral-700">
+          <p className="mt-1.5 whitespace-pre-wrap [overflow-wrap:anywhere] text-[1rem] leading-relaxed text-neutral-700">
             {profile.bio?.trim() || "is accepting support."}
           </p>
-          <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-extrabold uppercase tracking-[.08em] text-neutral-700 sm:text-[11px]">
+          <div className="mt-2 flex flex-wrap gap-2 text-[.75rem] font-extrabold uppercase tracking-[.08em] text-neutral-700">
             <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 shadow-sm sm:px-3">
               <span aria-hidden="true" className="text-sm leading-none">🇧🇩</span>
               Bangladesh

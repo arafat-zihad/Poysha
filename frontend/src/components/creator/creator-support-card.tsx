@@ -78,7 +78,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
     <Card className="rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm ring-0 sm:p-6">
       <form ref={supportForm} className="grid gap-3.5" onSubmit={submitSupport}>
         <CardHeader className="px-0">
-          <h2 id="creator-support-heading" ref={supportHeading} tabIndex={-1} className="[overflow-wrap:anywhere] text-xl font-extrabold tracking-tight text-neutral-950 outline-none sm:text-[22px]">
+          <h2 id="creator-support-heading" ref={supportHeading} tabIndex={-1} className="[overflow-wrap:anywhere] text-xl font-extrabold tracking-tight text-neutral-950 outline-none">
             Support {creatorName.trim().split(/\s+/)[0]}
           </h2>
         </CardHeader>
@@ -92,7 +92,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
                 type="button"
                 variant="outline"
                 aria-pressed={preset === amount}
-                className={`h-12 min-w-0 rounded-xl px-1 text-sm font-bold ${
+                className={`h-12 min-w-0 rounded-xl px-1 text-[1rem] font-bold ${
                   preset === amount
                     ? "border-[#101014] bg-[#101014] text-white hover:bg-[#101014] hover:text-white"
                     : "border-[#e8e7e2] bg-white text-[#77766f]"
@@ -108,7 +108,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             <Input
               aria-label="Custom support amount in Bangladeshi taka"
               aria-invalid={preset === null && customAmount !== "" && !validAmount}
-              className="h-12 rounded-xl border-[#e8e7e2] px-1 text-center text-sm font-bold shadow-none placeholder:text-[#77766f]"
+              className="h-12 rounded-xl border-[#e8e7e2] px-1 text-center text-[1rem] font-bold shadow-none placeholder:text-[#77766f]"
               inputMode="decimal"
               placeholder="Custom"
               value={customAmount}
@@ -126,7 +126,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             <span className="text-sm font-semibold text-neutral-700">
               Total support
             </span>
-            <strong className="max-w-full [overflow-wrap:anywhere] text-lg font-extrabold tabular-nums text-neutral-950">
+            <strong className="max-w-full [overflow-wrap:anywhere] text-[1.25rem] font-extrabold tabular-nums text-neutral-950">
               {formattedTotal}
             </strong>
           </div>
@@ -139,11 +139,11 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             <div className="grid gap-3 pb-3 pt-1">
               <div className="grid gap-1.5">
                 <Label htmlFor="supporter-name">Name or Instagram</Label>
-                <Input id="supporter-name" name="supporterName" className="h-11 rounded-lg" maxLength={80} />
+                <Input id="supporter-name" name="supporterName" className="h-11 rounded-lg md:text-base" maxLength={80} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="support-message">Message</Label>
-                <Textarea id="support-message" name="message" className="min-h-20 resize-y rounded-lg" maxLength={300} />
+                <Textarea id="support-message" name="message" className="min-h-20 resize-y rounded-lg md:text-base" maxLength={300} />
               </div>
             </div>
           </details>
@@ -158,7 +158,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
             />
             <Label
               htmlFor="support-agreement"
-              className="min-w-0 flex-1 cursor-pointer items-start text-[13px] font-normal leading-5 text-neutral-700"
+              className="min-w-0 flex-1 cursor-pointer items-start text-sm font-normal leading-5 text-neutral-700"
             >
               <span className="block min-w-0">
                 I have read and agree to the{" "}
@@ -172,7 +172,7 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
           <Button
             type="submit"
             disabled={!mockCheckoutEnabled || checkoutPaused || !isAgreed || !validAmount || isSubmitting}
-            className="creator-support-submit landing-metal-rim min-h-12 whitespace-normal rounded-full px-3 py-2 text-center text-sm"
+            className="creator-support-submit landing-metal-rim min-h-12 whitespace-normal rounded-full px-3 py-2 text-center text-[1rem]"
           >
             <Heart className="size-4" aria-hidden="true" />
             <span className="[overflow-wrap:anywhere]">{isSubmitting ? "Opening checkout…" : `Support ${formattedTotal}`}</span>
@@ -180,14 +180,14 @@ export function CreatorSupportCard({ creatorName, username, mockCheckoutEnabled,
 
           {notice && (
             <p
-              className="m-0 rounded-lg bg-[#fff8d8] px-3 py-2.5 text-xs leading-relaxed text-[#695315]"
+              className="m-0 rounded-lg bg-[#fff8d8] px-3 py-2.5 text-sm leading-relaxed text-[#695315]"
               role="status"
             >
               {notice}
             </p>
           )}
           {(checkoutPaused || mockCheckoutEnabled) && (
-            <p className="m-0 flex items-center justify-center gap-2 text-xs text-neutral-600">
+            <p className="m-0 flex items-center justify-center gap-2 text-sm text-neutral-600">
               <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
               {checkoutPaused ? "Support checkout is temporarily paused" : "Test checkout · No money is charged"}
             </p>

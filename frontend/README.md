@@ -33,7 +33,7 @@ Use the HTTPS URL of the Chokh instance you operate or trust. The frontend loads
 
 For production on Vercel, set the server-only `CHOKH_PROXY_SECRET` in the frontend and set the same secret plus `REAL_IP_HEADER=X-Chokh-Forwarded-For` in Chokh. For other hosting, configure the collection route's address reader for the header that your own edge overwrites before enabling signed forwarding. Without forwarding, Chokh can attribute geography and cookieless visitor deduplication to the proxy. See [Chokh's Next.js guide](https://chokh.dev/nextjs/) and [first-party tracking guide](https://chokh.dev/first-party/).
 
-The tracker runs from the site's root layout. The owner console at `/admin` has a separate root layout. To retain only public creator traffic, exclude `/`, `/login`, `/register`, and `/dashboard/*` in the Chokh site's path settings. Creator reports always filter to that creator's public path.
+The tracker runs from the site's root layout. The owner console at `/admin` has a separate root layout. To retain only public creator traffic, exclude `/`, `/login`, `/join`, `/register`, and `/dashboard/*` in the Chokh site's path settings. Creator reports always filter to that creator's public path.
 
 You can start editing the home page by modifying `app/(site)/page.tsx`. The page auto-updates as you edit the file.
 

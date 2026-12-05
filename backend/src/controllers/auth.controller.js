@@ -12,6 +12,36 @@ const { readSession, sessionCookieOptions, setSessionCookie } = require("../serv
 
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 
+function validateUsername(username) {
+  if (!username) return { status: 400, message: "Enter a username." };
+  if (!/^[a-z0-9_]{1,30}$/.test(username)) {
+    return { status: 400, message: "Use up to 30 letters, numbers, or underscores." };
+  }
+  if (reservedUsernames.has(username)) {
+    return { status: 409, message: "This username is reserved by Poysha." };
+  }
+}
+
+async function usernameExists(username) {
+  const [profile] = await db
+    .select({ id: creatorProfiles.id })
+    .from(creatorProfiles)
+    .where(sql`lower(${creatorProfiles.username}) = ${username}`)
+    .limit(1);
+  return Boolean(profile);
+}
+
+const checkUsernameAvailability = async (req, res) => {
+  if (!req.platformControls.registrationsOpen) {
+    return res.status(503).json({ message: registrationsMessage });
+  }
+  const username = typeof req.query.user === "string" ? req.query.user.trim().toLowerCase() : "";
+  const invalid = validateUsername(username);
+  if (invalid) return res.status(invalid.status).json({ message: invalid.message, field: "username" });
+
+  return res.json({ data: { available: !(await usernameExists(username)) } });
+};
+
 const register = async (req, res) => {
   try {
     if (!req.platformControls.registrationsOpen) {
@@ -19,26 +49,11 @@ const register = async (req, res) => {
     }
     const { fullName, email, username, password } = req.body ?? {};
 
-    if (
-      typeof fullName !== "string" ||
-      typeof email !== "string" ||
-      typeof username !== "string" ||
-      typeof password !== "string" ||
-      !fullName.trim() ||
-      !email.trim() ||
-      !username.trim() ||
-      !password
-    ) {
-      return res.status(400).json({
-        message: "Full name, email, username, and password are required.",
-      });
-    }
+    const normalizedName = typeof fullName === "string" ? fullName.trim() : "";
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const normalizedUsername = typeof username === "string" ? username.trim().toLowerCase() : "";
 
-    const normalizedName = fullName.trim();
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedUsername = username.trim().toLowerCase();
-
-    if (normalizedName.length > 100) {
+    if (!normalizedName || normalizedName.length > 100) {
       return res.status(400).json({
         message: "Full name must be between 1 and 100 characters.",
         field: "fullName",
@@ -49,32 +64,19 @@ const register = async (req, res) => {
       return res.status(400).json({ message: "Please provide a valid email address.", field: "email" });
     }
 
-    if (!/^[a-zA-Z0-9_]{1,30}$/.test(normalizedUsername)) {
-      return res.status(400).json({
-        message:
-          "Username must contain only letters, numbers, and underscores (maximum 30 characters).",
-        field: "username",
-      });
+    const invalidUsername = validateUsername(normalizedUsername);
+    if (invalidUsername) {
+      return res.status(invalidUsername.status).json({ message: invalidUsername.message, field: "username" });
     }
 
-    if (reservedUsernames.has(normalizedUsername)) {
-      return res.status(409).json({ message: "This username is reserved by Poysha.", field: "username" });
-    }
-
-    if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
+    if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       return res.status(400).json({
         message: "Password must be at least 8 characters and at most 72 bytes.",
         field: "password",
       });
     }
 
-    const existingUsername = await db
-      .select({ id: creatorProfiles.id })
-      .from(creatorProfiles)
-      .where(sql`lower(${creatorProfiles.username}) = ${normalizedUsername}`)
-      .limit(1);
-
-    if (existingUsername.length > 0) {
+    if (await usernameExists(normalizedUsername)) {
       return res.status(409).json({
         message: "This username is already taken.",
         field: "username",
@@ -299,6 +301,7 @@ const logout = async (req, res) => {
 };
 
 module.exports = {
+  checkUsernameAvailability,
   register,
   login,
   getMe,

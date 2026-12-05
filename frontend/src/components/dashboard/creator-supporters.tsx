@@ -94,8 +94,8 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
           <span className="grid size-16 place-items-center rounded-full bg-neutral-100 text-neutral-400">
             <Heart aria-hidden="true" className="size-5" strokeWidth={1.7} />
           </span>
-          <h2 className="mt-5 text-lg font-bold tracking-tight">No supporters yet</h2>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-neutral-500">
+          <h2 className="mt-5 text-xl font-bold tracking-tight">No supporters yet</h2>
+          <p className="mt-2 max-w-sm text-base leading-6 text-neutral-500">
             Your supporters will appear here when someone backs your work.
           </p>
           <Button type="button" variant="outline" className="mt-4 gap-2 rounded-full border-neutral-200 px-4" onClick={onCopy}>
@@ -106,7 +106,7 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
       ) : (
         <>
           <CardHeader className="px-5 py-5 sm:px-8 sm:py-6">
-            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Supporters</h2>
+            <h2 className="text-xl font-bold tracking-tight">Supporters</h2>
             <p className="text-sm text-neutral-500">Completed payments before fees · Bangladesh time</p>
           </CardHeader>
           {unavailable && (
@@ -133,7 +133,7 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
                         <p className="font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}</p>
                       </div>
                       {completed && (
-                        <time dateTime={row.completedAt ?? undefined} className="text-xs text-neutral-600">
+                        <time dateTime={row.completedAt ?? undefined} className="text-sm text-neutral-600">
                           {dateFormat.format(completed)} · {timeFormat.format(completed)}
                         </time>
                       )}
@@ -144,7 +144,7 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
               </ul>
               <div role="region" aria-label="Supporter history" tabIndex={0} className="hidden overflow-x-auto border-t border-neutral-200 md:block">
                 <table aria-label="Supporters" className="w-full min-w-[650px] text-left text-sm">
-                  <thead className="bg-neutral-50 text-xs font-semibold text-neutral-600">
+                  <thead className="bg-neutral-50 text-sm font-semibold text-neutral-600">
                     <tr>
                       {columns.map((column, index) => (
                         <th key={column} scope="col" title={column === "Amount" ? "Amount sent before fees" : undefined}

@@ -18,6 +18,7 @@ Remote PostgreSQL hosts require certificate and hostname verification. Set `DB_T
 
 ## Creator endpoints
 
+- `GET /api/auth/username-availability?user=...` returns whether a public username is available. Registration checks availability again when creating the account.
 - `POST /api/auth/register` — create a creator account and profile using `fullName`, `email`, `username`, and `password`. Returns an HTTP-only session cookie.
 - `POST /api/auth/login` — log in and receive the HTTP-only session cookie.
 - `POST /api/auth/logout` — revoke the current creator session and clear its cookie.
@@ -34,6 +35,7 @@ Earnings are stored as ledger records in `creator_earnings` with `pending`, `ava
 - `users.id` identifies an account. `creator_profiles.id` identifies its creator profile and is the ID referenced by earnings and checkouts. A username is a public URL segment and can change.
 - Protected requests resolve the current account and role from PostgreSQL. The session cookie identifies the account.
 - `admin`, `login`, and `register` are reserved by both the API and database. If a legacy database already has one of these usernames, reassign it with the creator before applying migration `0004`.
+- Migration `0013` reserves `join` for signup. Check for an existing owner with `SELECT id FROM creator_profiles WHERE lower(username) = 'join';` before deploying the route. If a row exists, coordinate the username change with the creator before applying the migration.
 - PostgreSQL blocks deletion of a creator profile with earnings records. Simulated checkouts live in `mock_payments` and use separate status and timestamp fields. Older checkouts have an estimated creation time based on their original expiry. Settlement or cancellation times are recorded for new transitions.
 
 ## Owner console

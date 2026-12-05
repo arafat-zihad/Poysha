@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useState } from "react";
-import { normalizeUsername } from "@/src/lib/validations";
+import { joinUrl } from "@/src/lib/join-url";
 
 const Arrow = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-[2]">
@@ -60,6 +60,7 @@ function SupportPreview() {
 export function PoyshaLanding() {
   const router = useRouter();
   const [username, setUsername] = useState("");
+  const signupHref = joinUrl(username);
 
   const faqs = [
     ["How do supporters pay?", "Supporters can pay with bKash, Nagad, Rocket, or cards. Poysha shows the available options on your support page."],
@@ -78,7 +79,7 @@ export function PoyshaLanding() {
           </Link>
           <div className="nav-actions">
             <Link href="/login" className="nav-login">Log in</Link>
-            <Link href="/register" className="nav-signup landing-metal-rim">Sign up</Link>
+            <Link href={signupHref} prefetch={false} className="nav-signup landing-metal-rim">Sign up</Link>
           </div>
         </div>
       </nav>
@@ -102,13 +103,14 @@ export function PoyshaLanding() {
         </div>
         <h1>Start earning from <span className="hero-emphasis">creativity</span></h1>
         <p className="hero-copy">The simplest way for Bangladeshi creators to accept support. Receive one-time payments and withdraw to your local wallet.</p>
-        <form action="/register" className="username-form" onSubmit={(event) => {
+        <form action="/join" className="username-form" onSubmit={(event) => {
           event.preventDefault();
-          router.push(username ? `/register?${new URLSearchParams({ username })}` : "/register");
+          const user = String(new FormData(event.currentTarget).get("user") ?? "");
+          router.push(joinUrl(user));
         }}>
           <label className="username-box">
             <span>poysha.bd/</span>
-            <input name="username" value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} maxLength={30} placeholder="username" aria-label="Username" />
+            <input name="user" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="username" aria-label="Username" />
           </label>
           <button type="submit" className="hero-button landing-metal-rim">Start my Page <Arrow /></button>
         </form>
@@ -243,14 +245,14 @@ export function PoyshaLanding() {
 
       <section className="final-cta">
         <h2 className="section-title">Ready to get paid for your creativity?</h2>
-        <Link href="/register" className="cta-button landing-metal-rim">Create your Page <Arrow /></Link>
+        <Link href={signupHref} prefetch={false} className="cta-button landing-metal-rim">Create your Page <Arrow /></Link>
         <p>Free to start</p>
       </section>
 
       <footer className="site-footer">
         <div className="footer-main">
           <Link href="/" className="footer-brand"><Image className="brand-mark" src="/poysha-logo.png" alt="" width={34} height={34} /><span>Poysha</span></Link>
-          <div><Link href="/login">Log in</Link><Link href="/register">Sign up</Link></div>
+          <div><Link href="/login">Log in</Link><Link href={signupHref} prefetch={false}>Sign up</Link></div>
         </div>
         <div className="footer-bottom"><span>© 2026 Poysha</span><span>Made for Bangladeshi creators</span></div>
       </footer>

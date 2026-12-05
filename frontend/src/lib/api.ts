@@ -167,6 +167,11 @@ export function getCreatorAnalytics(signal: AbortSignal) {
   return request<CreatorDashboardAnalytics>("/api/creator/analytics", { signal });
 }
 
+export function checkUsernameAvailability(user: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ user });
+  return request<{ available: boolean }>(`/api/auth/username-availability?${query}`, { signal, cache: "no-store" });
+}
+
 export function registerCreator(input: {
   fullName: string;
   email: string;
