@@ -40,11 +40,14 @@ import { CreatorProfileSettings } from "./creator-profile-settings";
 import { CreatorAnalytics } from "./creator-analytics";
 import { CreatorSupporters } from "./creator-supporters";
 import { CreatorWithdrawalsPanel } from "./creator-withdrawals";
+import { DashboardSectionHeading } from "./dashboard-section-heading";
 import { useSiteHost } from "@/src/lib/use-site-host";
 import { withdrawalCurrency } from "@/src/lib/withdrawals";
 
 type DashboardSection = "home" | "analytics" | "withdrawals" | "settings";
 type IconType = typeof Home;
+
+const dashboardContainer = "mx-auto w-full max-w-[1120px] px-4 sm:px-8 lg:px-10";
 
 const navigation: {
   id: DashboardSection;
@@ -115,28 +118,6 @@ function DashboardNavItem({
       <Icon className="size-[18px] shrink-0" strokeWidth={1.8} />
       <span>{label}</span>
     </Link>
-  );
-}
-
-function SectionHeading({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="mb-7">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">
-        {eyebrow}
-      </p>
-      <h1 className="text-3xl font-bold tracking-tight text-neutral-950 sm:text-[34px]">
-        {title}
-      </h1>
-      <p className="mt-2 text-sm text-neutral-500">{description}</p>
-    </div>
   );
 }
 
@@ -425,21 +406,23 @@ export function CreatorDashboard({ username }: { username: string }) {
       </aside>
 
       <div className="lg:pl-[270px]">
-        <header className="sticky top-0 z-10 flex h-(--dashboard-header-height) items-center justify-between border-b border-neutral-200 bg-white/95 px-5 backdrop-blur sm:px-8 lg:px-10">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-neutral-400">Creator space</span>
-            <ChevronRight className="size-3.5 text-neutral-400" />
-            <span className="font-semibold">{title}</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-neutral-500 sm:inline">
-              @{profile.username}
-            </span>
-            <ProfileAvatar profile={profile} className="size-9 text-xs" />
+        <header className="sticky top-0 z-10 h-(--dashboard-header-height) border-b border-neutral-200 bg-white/95 backdrop-blur">
+          <div className={`${dashboardContainer} flex h-full items-center justify-between gap-3`}>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-neutral-400">Creator space</span>
+              <ChevronRight className="size-3.5 text-neutral-400" />
+              <span className="font-semibold">{title}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-sm text-neutral-500 sm:inline">
+                @{profile.username}
+              </span>
+              <ProfileAvatar profile={profile} className="size-9 text-xs" />
+            </div>
           </div>
         </header>
 
-        <div className={`mx-auto w-full px-4 pb-10 pt-7 sm:px-8 sm:pt-10 lg:px-10 ${section === "analytics" ? "max-w-[1180px]" : "max-w-[1120px]"}`}>
+        <div className={`${dashboardContainer} pb-10 pt-7 sm:pt-10`}>
           <nav
             className="mb-6 flex gap-1 rounded-xl border border-neutral-200 bg-white p-1 lg:hidden"
             aria-label="Dashboard navigation"
@@ -502,15 +485,16 @@ export function CreatorDashboard({ username }: { username: string }) {
             )}
 
             {section === "home" && (
-              <div className="space-y-5 sm:space-y-8">
+              <div className="space-y-5 sm:space-y-6">
+                <DashboardSectionHeading title="Home" />
                 <Card className="landing-metal-rim dashboard-metal-subtle gap-0 rounded-3xl py-0 shadow-sm ring-0">
                   <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                     <div className="flex min-w-0 items-center gap-4">
                       <ProfileAvatar profile={profile} className="size-14 text-lg ring-2 ring-neutral-200 sm:size-[62px]" />
                       <div className="min-w-0">
-                        <h1 className="break-words text-xl font-bold tracking-tight sm:text-[22px]">
+                        <h2 className="break-words text-xl font-bold tracking-tight sm:text-[22px]">
                           Hi, {profile.fullName}
-                        </h1>
+                        </h2>
                         <p className="mt-1 break-all text-sm text-neutral-500">
                           {publicUrl}
                         </p>
@@ -603,9 +587,8 @@ export function CreatorDashboard({ username }: { username: string }) {
             {section === "analytics" && <CreatorAnalytics key={profile.username} username={profile.username ?? username} />}
             {section === "withdrawals" && <CreatorWithdrawalsPanel homeHref={sectionHref("home")} />}
 
-            <div hidden={section !== "settings"}>
-              <SectionHeading
-                eyebrow="Your creator space"
+            <div hidden={section !== "settings"} className="space-y-5 sm:space-y-6">
+              <DashboardSectionHeading
                 title="Settings"
                 description="Update what supporters see on your creator page."
               />

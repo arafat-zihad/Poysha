@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ViewsChart } from "@/src/components/analytics/views-chart";
+import { DashboardSectionHeading } from "./dashboard-section-heading";
 import {
   getCreatorAnalytics,
   type AnalyticsComparison,
@@ -286,17 +287,17 @@ export function CreatorAnalytics({ username }: { username: string }) {
   const TrendIcon = change !== null && change < 0 ? TrendingDown : TrendingUp;
 
   return (
-    <section aria-label="Creator analytics" className="@container grid gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-neutral-950 sm:text-[34px]">Analytics</h1>
-          <p className="mt-2 text-sm text-neutral-600">Page and support activity · Bangladesh time</p>
-        </div>
-        <Button variant="outline" className="h-10" disabled={state.status === "loading" || isRetrying} onClick={retry}>
-          <RefreshCw aria-hidden="true" className={isRetrying ? "motion-safe:animate-spin" : undefined} />
-          {isRetrying ? "Refreshing…" : state.status === "error" ? "Retry analytics" : "Refresh analytics"}
-        </Button>
-      </header>
+    <section aria-label="Creator analytics" className="@container grid gap-5 sm:gap-6">
+      <DashboardSectionHeading
+        title="Analytics"
+        description="Page and support activity · Bangladesh time"
+        action={
+          <Button variant="outline" className="h-10" disabled={state.status === "loading" || isRetrying} onClick={retry}>
+            <RefreshCw aria-hidden="true" className={isRetrying ? "motion-safe:animate-spin" : undefined} />
+            {isRetrying ? "Refreshing…" : state.status === "error" ? "Retry analytics" : "Refresh analytics"}
+          </Button>
+        }
+      />
       <div role="status" className={state.status === "error" || refreshError || data?.partial || data?.supportActivity === null
         ? "rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700"
         : "sr-only"}>

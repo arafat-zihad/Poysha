@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DashboardSectionHeading } from "./dashboard-section-heading";
 import { getWithdrawals, submitWithdrawal, withdrawalCurrency, withdrawalMethods,
   type CreatorWithdrawals, type WithdrawalMethod } from "@/src/lib/withdrawals";
 
@@ -114,12 +115,17 @@ export function CreatorWithdrawalsPanel({ homeHref }: { homeHref: string }) {
   }
 
   return (
-    <section aria-labelledby="withdraw-title" className="grid gap-6">
-      <Link href={homeHref} className={buttonVariants({ variant: "ghost", className: "w-fit px-0 text-neutral-600" })}><ArrowLeft aria-hidden="true" /> Dashboard</Link>
-      <header>
-        <h1 id="withdraw-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">Withdraw funds</h1>
-        <p className="mt-2 text-sm text-neutral-600">Request a payout to your mobile wallet or bank account.</p>
-      </header>
+    <section aria-labelledby="withdraw-title" className="grid gap-5 sm:gap-6">
+      <DashboardSectionHeading
+        id="withdraw-title"
+        title="Withdraw funds"
+        description="Request a payout to your mobile wallet or bank account."
+        action={
+          <Link href={homeHref} className={buttonVariants({ variant: "outline", className: "h-10" })}>
+            <ArrowLeft aria-hidden="true" /> Dashboard
+          </Link>
+        }
+      />
       <dl className="grid gap-3 sm:grid-cols-3">
         {([
           ["available", "Available now"],
