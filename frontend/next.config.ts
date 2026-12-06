@@ -33,7 +33,6 @@ const nextConfig: NextConfig = {
     }
     return routes;
   },
-  /* config options here */
   experimental: {
     agentFeedback: true,
   },
