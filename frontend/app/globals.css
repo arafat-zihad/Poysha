@@ -77,7 +77,7 @@ button, input { font: inherit; }
 .nav-signup:hover { --metal-fill: #f4d400; }
 .site-nav a:focus-visible { outline: 2px solid #586375; outline-offset: 2px; }
 
-.hero { min-height:610px; padding:72px 24px 64px; text-align:center; overflow:hidden; background:linear-gradient(180deg,#fff 0%,#fff 82%,#fffdf1 100%); }
+.hero { min-height:610px; padding:72px 24px 52px; text-align:center; overflow:hidden; background:linear-gradient(180deg,#fff 0%,#fff 82%,#fffdf1 100%); }
 .hero-kicker { height:34px; width:max-content; margin:0 auto 28px; padding:0 12px; border-radius:999px; border:1px solid #e4e4e4; display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; }
 .online-dot { width:8px; height:8px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 3px #dcfce7; }
 .hero h1 {
@@ -92,7 +92,7 @@ button, input { font: inherit; }
 .hero-emphasis {
   background: linear-gradient(var(--yellow), var(--yellow)) center 89% / 100% .12em no-repeat;
 }
-.hero-copy { max-width:660px; margin:24px auto 30px; font-size:18px; line-height:1.7; color:#55565c; }
+.hero-copy { max-width:660px; margin:24px auto 42px; font-size:18px; line-height:1.7; color:#55565c; }
 .username-form {
   width: min(650px, 100%);
   margin: 0 auto;
@@ -228,7 +228,7 @@ button, input { font: inherit; }
 .hero-button:hover { --metal-fill: #f4d400; }
 .hero-button:focus-visible, .cta-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.how-section { padding:110px 24px 120px; text-align:center; background:linear-gradient(180deg,#fffdf1 0,#fafafa 96px); }
+.how-section { padding:100px 24px 120px; text-align:center; background:linear-gradient(180deg,#fffdf1 0,#fafafa 96px); }
 .section-eyebrow {
   margin-bottom: 12px;
   color: #626873;
@@ -426,8 +426,8 @@ button, input { font: inherit; }
   .auth-sign-in a { padding-inline: 11px; }
   .site-nav .brand { gap: 7px; font-size: 19px; }
   .brand-mark { width:30px;height:30px;border-radius:7px;font-size:18px; }.brand {font-size:20px;}
-  .hero { min-height:540px;padding:54px 16px 48px; }.hero-kicker { font-size:11px;margin-bottom:22px; }.hero-copy { font-size:15px; line-height:1.65; }
-  .how-section { padding:78px 16px; }.steps-grid { grid-template-columns:1fr;margin-top:40px; }.step-card { min-height:250px; }
+  .hero { min-height:540px;padding:54px 16px 36px; }.hero-kicker { font-size:11px;margin-bottom:22px; }.hero-copy { font-size:15px; line-height:1.65; }
+  .how-section { padding:70px 16px 78px; }.steps-grid { grid-template-columns:1fr;margin-top:40px; }.step-card { min-height:250px; }
   .support-section { width:calc(100% - 32px); grid-template-columns:1fr;padding:70px 0; }.support-copy { margin-inline: auto; text-align: center; }.support-copy .section-title { margin-inline: auto; }.support-card-wrap {min-height:420px;}.support-card {width:calc(100% - 24px);}
   .feature-section {padding:78px 16px;}.feature-grid {grid-template-columns:1fr;}.feature-card {min-height:440px;}.profile-preview,.payment-preview {height:300px;}.payment-preview {padding:60px 28px;}
   .trust-section {padding:78px 16px;}.benefit-list {grid-template-columns:1fr;}.benefit-list article {border-right:0;border-bottom:1px solid #eee;}.benefit-list article:last-child {border-bottom:0;}.benefit-list h3 {margin-top:28px;}
