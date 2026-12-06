@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
-  const api = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001").replace(/\/+$/, "");
+  const apiProxyTarget = process.env.API_PROXY_TARGET?.trim();
+  const pathname = request.nextUrl.pathname;
+  if (apiProxyTarget && pathname.startsWith("/api/") && pathname !== "/api/share-image") {
+    return NextResponse.next();
+  }
+  const api = (apiProxyTarget || (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001")).replace(/\/+$/, "");
   try {
     const response = await fetch(`${api}/api/platform/status`, {
       cache: "no-store",

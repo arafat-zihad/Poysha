@@ -1,21 +1,48 @@
 # Deploy Poysha
 
-Use Vercel for `https://poysha.bd`, Render for `https://api.poysha.bd`, and Neon for PostgreSQL. Keep Cloudflare as the DNS provider. Both app services deploy from the same GitHub repository. The examples put all three services in Singapore to reduce network latency between them.
+Deploy the Next.js frontend to Vercel, the Express API to Render, and PostgreSQL to Neon. Both app services deploy from the same GitHub repository. Use the free provider domains for a preview or connect `poysha.bd` and `api.poysha.bd` through Cloudflare. The examples place all three services in Singapore.
 
 Vercel Hobby is for personal, non-commercial use. Render Free is suitable for previews and sleeps after 15 minutes without inbound traffic. Allow about a minute for the first request after a sleep. Use an appropriate production plan before running a commercial launch or relying on immediate API responses. [Vercel terms](https://vercel.com/legal/terms) · [Render Free limits](https://render.com/docs/free)
+
+## Free preview using provider domains
+
+Push the prepared branch to GitHub before importing it into Vercel or Render.
+
+1. Create a Neon **Free** project and follow [Prepare Neon](#1-prepare-neon) to run the migrations against its direct endpoint. If provisioning an owner, use the final Vercel URL as `FRONTEND_URL` so the invite opens the preview. [Neon Free plan](https://neon.com/docs/introduction/plans)
+2. Import the repository into a Vercel Hobby project with **Root Directory** set to `frontend`, **Framework Preset** set to Next.js, and **Node.js Version** set to 24.x. Copy the project's stable Production URL, such as `https://poysha.vercel.app`. The initial deployment can render the landing page while the API is being set up.
+3. Create a Render **Web Service** manually from the same repository. Use the settings below, which match the checked-in Blueprint's runtime settings. The Blueprint is configured for the custom-domain setup.
+
+   | Render setting | Value |
+   |---|---|
+   | Runtime, instance type, region | Node, Free, Singapore |
+   | Root directory | `backend` |
+   | Build command | `npm ci` |
+   | Start command | `npm start` |
+   | Health check path | `/api/health/live` |
+   | Runtime environment | `NODE_VERSION=24.x`, `NODE_ENV=production`, `HEALTH_MONITOR_MODE=on-demand` |
+   | Frontend origin | `FRONTEND_URL=https://poysha.vercel.app` using your exact Production URL |
+   | Database environment | Pooled Neon `DB_HOST` and matching `DB_NAME`, `DB_USER`, `DB_PASSWORD`, plus `DB_PORT=5432`, `DB_TLS_MODE=verify-full`, `DB_TLS_CA_FILE=system` |
+   | Secrets | `JWT_SECRET` and `ADMIN_TOTP_KEY` generated separately as shown below |
+
+4. Check both `/api/health/live` and `/api/platform/status` on the Render URL. Then set the Vercel **Production** variable `API_PROXY_TARGET` to the Render origin, for example `https://poysha-api.onrender.com`, and redeploy. Leave `NEXT_PUBLIC_API_URL` unset for this setup. The frontend forwards browser API requests through its own origin, so creator and owner cookies work on the stable Vercel domain.
+5. Open the stable Vercel URL and test creator signup, sign-in, profile edits, the public profile in a private window, and sign-out. If you provisioned an owner, test setup and MFA there too. Use the exact configured Vercel hostname for authentication. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites#rewrites-to-external-origins)
 
 ## 1. Prepare Neon
 
 1. Create a project in AWS Asia Pacific (Singapore). For a new installation, use an empty branch. For a cutover with existing data, verify a backup and preserve the existing `ADMIN_TOTP_KEY` before migrating.
 2. In Neon's **Connect** dialog, select the branch, database, and role. Copy the **direct** hostname for migrations, owner provisioning, and PostgreSQL backups. Copy the **pooled** hostname for Render. Use the matching database name, user, password, and port `5432`. For a new production database, use a separate runtime role with the table and sequence permissions it needs if you have set up role grants.
 3. Use Node.js 24 and run `npm ci` from `backend`. In the same private terminal, set `DB_HOST` to the direct hostname and set `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_TLS_MODE=verify-full`, and `DB_TLS_CA_FILE=system`. The `system` value uses Node's trusted roots and keeps hostname verification enabled. A private CA can be supplied as an absolute PEM bundle path instead. If you use native PostgreSQL tools with `system`, use a current libpq that supports `sslrootcert=system` or provide a CA bundle path.
-4. Run `npm run migrate`. To create the first owner, set `FRONTEND_URL=https://poysha.bd`, set the same `ADMIN_TOTP_KEY` you will use on Render, and run `npm run admin:provision -- owner@example.com` with your actual owner email. Keep the authenticator setup private.
+4. Run `npm run migrate` against the direct Neon endpoint. To create the first owner, set `FRONTEND_URL` to the frontend's final HTTPS origin, set the same `ADMIN_TOTP_KEY` you will use on Render, and run `npm run admin:provision -- owner@example.com` with your actual owner email. Keep the authenticator setup private.
 
 For a fresh installation, generate `JWT_SECRET` and `ADMIN_TOTP_KEY` separately. Run this command once for each value and store the results in a password manager. Keep the TOTP key with your recovery material because it decrypts the owner enrollment in PostgreSQL. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling) · [Neon TLS](https://neon.com/docs/connect/connect-securely)
 
 ```sh
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))'
 ```
+
+## Custom domains on poysha.bd
+
+After preparing Neon, use the remaining steps to deploy with the existing custom-domain configuration.
 
 ## 2. Deploy Express to Render
 
@@ -28,7 +55,7 @@ Use **Admin → System health** to check PostgreSQL and Chokh on demand. Render 
 ## 3. Deploy Next.js to Vercel
 
 1. Import the same repository into Vercel. Choose `frontend` as the **Root Directory**, **Next.js** as the framework, and **Node.js 24.x** as the runtime. The project configuration selects `sin1` for server rendering.
-2. Set the Production variable `NEXT_PUBLIC_API_URL=https://api.poysha.bd` before the first production build. Next.js embeds this value in the browser bundle. Build a new deployment after changing it. Use the dashboard's generated `vercel.app` URL for initial frontend checks and the custom domain for credentialed browser checks.
+2. Set the Production variable `NEXT_PUBLIC_API_URL=https://api.poysha.bd` before the first production build and leave `API_PROXY_TARGET` unset. Next.js embeds the API URL in the browser bundle. Build a new deployment after changing it. Use the dashboard's generated `vercel.app` URL for initial frontend checks and the custom domain for credentialed browser checks.
 3. Add `poysha.bd` in the project's **Domains** tab. If you also add `www.poysha.bd`, configure Vercel to redirect it to the apex so browser requests always originate from the one hostname allowed by Express.
 
 If using Chokh, set the matching `NEXT_PUBLIC_CHOKH_URL` and `NEXT_PUBLIC_CHOKH_SITE_ID` on Vercel and Render. Add `CHOKH_PROXY_SECRET` on Vercel and `CHOKH_API_KEY` on Render. Use a reachable HTTPS Chokh instance and follow the signed forwarding setup in the frontend README. For a deployment without Chokh, leave its variables unset. [Vercel monorepos](https://vercel.com/docs/monorepos) · [Vercel regions](https://vercel.com/docs/functions/configuring-functions/region) · [Chokh setup](frontend/README.md#chokh-analytics)

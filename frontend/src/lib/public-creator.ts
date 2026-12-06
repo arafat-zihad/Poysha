@@ -4,7 +4,7 @@ import type { PublicCreatorProfile } from "./api";
 export const getPublicCreator = cache(async (username: string): Promise<PublicCreatorProfile | null> => {
   if (!/^[a-z0-9_]{1,30}$/.test(username)) return null;
 
-  const api = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
+  const api = (process.env.API_PROXY_TARGET?.trim() || process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
   const response = await fetch(`${api}/api/creator/profile/${encodeURIComponent(username)}`, {
     cache: "no-store",
     redirect: "error",

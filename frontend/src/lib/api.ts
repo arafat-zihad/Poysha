@@ -1,4 +1,5 @@
 function apiUrl() {
+  if (process.env.NEXT_PUBLIC_SAME_ORIGIN_API === "true") return "";
   const configuredUrl = process.env.NEXT_PUBLIC_API_URL;
   if (configuredUrl !== undefined) return configuredUrl.replace(/\/+$/, "");
   if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
