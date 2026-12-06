@@ -418,6 +418,9 @@ button, input { font: inherit; }
 }
 
 @media (max-width: 760px) {
+  .username-form { width: min(420px, calc(100% - 16px)); padding: 6px; }
+  .username-box { min-height: 44px; padding-inline: 12px; font-size: 14px; }
+  .hero-button { min-height: 44px; padding-inline: 14px; font-size: 14px; }
   .site-nav { padding: 20px 12px 0; }
   .nav-inner { min-height: 60px; padding: 6px 7px 6px 12px; }
   .nav-actions { gap: 2px; font-size: 13px; }
@@ -438,6 +441,4 @@ button, input { font: inherit; }
 
 @media (max-width: 400px) {
   .username-form { flex-direction: column; border-radius: 30px; }
-  .username-box { min-height: 44px; }
-  .hero-button { min-height: 44px; }
 }
