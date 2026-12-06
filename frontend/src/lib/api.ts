@@ -105,7 +105,6 @@ export type CreatorSupportersPage = {
     comment: string | null;
     amount: string;
     completedAt: string | null;
-    simulated?: boolean;
   }[];
   hasNext: boolean;
   offset: number;

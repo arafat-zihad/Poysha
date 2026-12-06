@@ -60,7 +60,7 @@ The future gateway adapter should use `src/services/support-payments.js` from tr
 2. Authenticate provider notifications and validate capture against the merchant account, order ID, amount, and currency on the server. Pass only independently verified captured-payment details to `recordVerifiedCapture`.
 3. Treat an exact replay as already recorded. Send review results to Finance for investigation. Eligible captures create one pending creator earnings entry for the full captured amount in the same PostgreSQL transaction. Bank settlement, payouts, and refunds are separate integration work.
 
-No gateway or public confirmation endpoint is configured. Simulated support stays in `mock_payments` and appears separately from recorded earnings on the creator dashboard. Enable simulation explicitly with `ENABLE_MOCK_CHECKOUT=true` on a separate development or test database. The flag is ignored in production.
+The hosted sandbox uses `ENABLE_MOCK_CHECKOUT=true` to include completed checkout records in the normal creator earnings and withdrawal flow. Configure `SHURJOPAY_SANDBOX_USERNAME`, `SHURJOPAY_SANDBOX_PASSWORD`, and `SHURJOPAY_SANDBOX_PREFIX` to accept new checkouts. This flow uses the sandbox gateway and never settles funds. Keep the flag disabled on deployments that handle live funds.
 
 ## Withdrawal fees
 

@@ -24,17 +24,17 @@ async function post(endpoint, body, token) {
   } catch {
     // Provider errors can contain tokens or customer fields.
   }
-  throw new SandboxError("ShurjoPay Sandbox is temporarily unavailable. Please try again.");
+  throw new SandboxError("ShurjoPay is temporarily unavailable. Please try again.");
 }
 
 async function authenticate() {
-  if (!sandboxEnabled) throw new SandboxError("ShurjoPay Sandbox is unavailable.");
+  if (!sandboxEnabled) throw new SandboxError("ShurjoPay is unavailable.");
   const auth = await post("get_token", {
     username: SHURJOPAY_SANDBOX_USERNAME,
     password: SHURJOPAY_SANDBOX_PASSWORD,
   });
   if (typeof auth?.token !== "string" || !auth.token || !/^\d+$/.test(String(auth.store_id))) {
-    throw new SandboxError("ShurjoPay Sandbox could not authenticate.");
+    throw new SandboxError("ShurjoPay could not authenticate.");
   }
   return auth;
 }
@@ -68,7 +68,7 @@ async function startSandboxCheckout({ id, amount }) {
   if (!checkoutUrl || !checkoutOrigins.has(checkoutUrl.origin) || checkoutUrl.username || checkoutUrl.password ||
       typeof result.sp_order_id !== "string" || !orderIdPattern.test(result.sp_order_id) ||
       result.customer_order_id !== id) {
-    throw new SandboxError("ShurjoPay Sandbox could not open checkout.");
+    throw new SandboxError("ShurjoPay could not open checkout.");
   }
   return { orderId: result.sp_order_id, checkoutUrl: checkoutUrl.href };
 }
@@ -84,13 +84,13 @@ async function verifySandboxCheckout({ id, amount, shurjopayOrderId }) {
   const [record] = Array.isArray(records) ? records : [];
   if (records?.length !== 1 || record?.order_id !== shurjopayOrderId ||
       record.customer_order_id !== id || record.currency !== "BDT" || !matchesAmount(record.amount, amount)) {
-    throw new SandboxError("ShurjoPay Sandbox could not verify this checkout.");
+    throw new SandboxError("ShurjoPay could not verify this checkout.");
   }
   const code = String(record.sp_code);
   if (code === "1001" || code === "1002") return "cancelled";
   if (code !== "1000") return "pending";
   if (!matchesAmount(record.payable_amount, amount)) {
-    throw new SandboxError("The verified ShurjoPay Sandbox amount did not match this checkout.");
+    throw new SandboxError("The verified ShurjoPay amount did not match this checkout.");
   }
   return "completed";
 }

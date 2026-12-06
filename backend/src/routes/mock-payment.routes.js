@@ -11,7 +11,7 @@ const router = express.Router();
 router.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (!sandboxEnabled) {
-    return res.status(404).json({ message: "ShurjoPay Sandbox is unavailable." });
+    return res.status(404).json({ message: "ShurjoPay is unavailable." });
   }
   next();
 });
@@ -93,7 +93,7 @@ async function readCheckout(id) {
 router.post("/:id/shurjopay/verify", async (req, res) => {
   const { id } = req.params;
   const payment = await readCheckout(id);
-  if (!payment?.shurjopayOrderId) return res.status(404).json({ message: "ShurjoPay Sandbox checkout not found." });
+  if (!payment?.shurjopayOrderId) return res.status(404).json({ message: "ShurjoPay checkout not found." });
   if (payment.status === "pending" || payment.status === "expired") {
     const status = await verifySandboxCheckout({ ...payment, id });
     if (status !== "pending") {

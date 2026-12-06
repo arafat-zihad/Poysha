@@ -346,7 +346,7 @@ function Pager<T extends number | string>({ before, next, change }: { before: T 
 const financeKinds = {
   payments: { label: "Payment ledger", statuses: ["pending", "confirmed"], totalLabel: "Confirmed support" },
   earnings: { label: "Recorded earnings", statuses: ["pending", "available", "paid"], totalLabel: "Recorded earnings total" },
-  simulations: { label: "Test payments", statuses: ["pending", "completed", "cancelled", "expired"], totalLabel: "Completed test support" },
+  simulations: { label: "Checkout payments", statuses: ["pending", "completed", "cancelled", "expired"], totalLabel: "Completed support" },
 } as const;
 
 const reviewLabels: Record<string, string> = {
@@ -650,9 +650,9 @@ const actionLabels: Record<string, string> = {
   "creator.profile_updated": "Owner edited creator profile",
   "creator.username_changed": "Owner changed creator username",
   "creator.email_changed": "Owner changed creator sign-in email",
-  "test.completed": "Test payment completed",
-  "test.cancelled": "Test payment cancelled",
-  "test.expired": "Test payment expired",
+  "test.completed": "Payment completed",
+  "test.cancelled": "Payment cancelled",
+  "test.expired": "Payment expired",
 };
 
 function Timeline({ events }: { events: (AdminEvent | AuditEvent | CreatorTimelineEvent)[] }) {
@@ -677,7 +677,7 @@ function Timeline({ events }: { events: (AdminEvent | AuditEvent | CreatorTimeli
           {"source" in event && <p className="text-xs text-neutral-500">
             {event.source === "owner" && (event.actor ?? "Former administrator")}
             {event.source === "account" && "Creator account"}
-            {event.source === "test" && <>Simulated · {event.amount && money.format(event.amount as `${number}`)}
+            {event.source === "test" && <>Checkout · {event.amount && money.format(event.amount as `${number}`)}
               {!event.timeKnown && " · Outcome time unavailable"}</>}
           </p>}
           {"reason" in event && event.reason && <p className="break-words text-neutral-600">{event.reason}</p>}
@@ -766,7 +766,7 @@ function CreatorActivity({ id }: { id: number }) {
               <option value="all">All sources</option>
               <option value="account">Creator account</option>
               <option value="owner">Owner actions</option>
-              <option value="test">Test payments</option>
+              <option value="test">Checkout payments</option>
             </select>
             <select aria-label="Event type" className={selectField}
               value={action} onChange={(event) => { setAction(event.target.value); setBefore(null); }}>
@@ -1170,7 +1170,7 @@ const restoredRecords = {
   creator_profiles: "Creator profiles",
   creator_earnings: "Earnings entries",
   support_payments: "Payment ledger entries",
-  mock_payments: "Test payments",
+  mock_payments: "Checkout payments",
   admin_audit_logs: "Owner audit entries",
 };
 

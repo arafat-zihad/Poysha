@@ -71,7 +71,7 @@ export function ShurjopayCheckoutResult() {
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {completed && checkout && (
           <p className="text-center text-sm leading-relaxed text-neutral-600 [overflow-wrap:anywhere]">
-            ShurjoPay verified your sandbox payment of <strong>{amountFormat.format(Number(checkout.amount))}</strong>
+            ShurjoPay verified your payment of <strong>{amountFormat.format(Number(checkout.amount))}</strong>
             {" "}for <strong>{checkout.creatorName}</strong>. No money was charged.
           </p>
         )}

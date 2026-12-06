@@ -48,7 +48,7 @@ export function CreatorSupportCard({ creatorName, username, checkoutAvailable, c
       setCheckoutUrl(data.checkoutUrl);
       if (window.self === window.top) window.location.assign(data.checkoutUrl);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not open ShurjoPay Sandbox.");
+      setNotice(error instanceof Error ? error.message : "Could not open ShurjoPay.");
     } finally {
       submissionInFlight.current = false;
       setIsSubmitting(false);
@@ -171,7 +171,7 @@ export function CreatorSupportCard({ creatorName, username, checkoutAvailable, c
               target="_top"
               className={cn(buttonVariants(), "creator-support-submit landing-metal-rim min-h-12 whitespace-normal rounded-full px-3 py-2 text-center text-[1rem]")}
             >
-              Continue to ShurjoPay Sandbox
+              Continue to ShurjoPay
             </a>
           ) : (
             <Button
@@ -195,7 +195,7 @@ export function CreatorSupportCard({ creatorName, username, checkoutAvailable, c
           {(checkoutPaused || checkoutAvailable) && (
             <p className="m-0 flex items-center justify-center gap-2 text-sm text-neutral-600">
               <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
-              {checkoutPaused ? "Support checkout is temporarily paused" : "ShurjoPay Sandbox · No money is charged"}
+              {checkoutPaused ? "Support checkout is temporarily paused" : "Payments are processed by ShurjoPay"}
             </p>
           )}
           <span className="sr-only">Supporting {creatorName}</span>

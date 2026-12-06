@@ -24,13 +24,15 @@ async function getCreatorSupporters(req, res) {
                payment.confirmed_at AS sort_at, NULL::text AS name, NULL::text AS comment
         FROM support_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
         WHERE payment.status = 'confirmed'
-        UNION ALL
-        SELECT payment.id, 'mock', payment.amount, payment.resolved_at,
-               COALESCE(payment.resolved_at, payment.created_at), payment.supporter_name, payment.message
-        FROM mock_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
-        WHERE payment.status = 'completed'
+        ${mockCheckoutEnabled ? sql`
+          UNION ALL
+          SELECT payment.id, 'mock', payment.amount, payment.resolved_at,
+                 COALESCE(payment.resolved_at, payment.created_at), payment.supporter_name, payment.message
+          FROM mock_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
+          WHERE payment.status = 'completed'
+        ` : sql.empty()}
       )
-      SELECT md5(source || id::text) AS id, source = 'mock' AS simulated, amount::text, completed_at AS "completedAt", name, comment
+      SELECT md5(source || id::text) AS id, amount::text, completed_at AS "completedAt", name, comment
       FROM support
       ORDER BY sort_at DESC, source DESC, support.id DESC
       LIMIT ${supportersPageSize + 1} OFFSET ${offset}
@@ -57,8 +59,8 @@ const getEarningsSummary = async (req, res) => {
         paidAmount: paidWithdrawalBalance(),
         totalEarned: sql`(COALESCE(SUM(${creatorEarnings.amount}), 0) + ${mockCreatorCredit})::text`,
         supporters: sql`COUNT(${creatorEarnings.id})::int`,
-        simulatedSupport: sql`${mockSupportAmount}::text`,
-        simulatedSupporters: sql`${mockSupportCount}::int`,
+        simulatedSupport: sql`${mockCheckoutEnabled ? mockSupportAmount : 0}::text`,
+        simulatedSupporters: sql`${mockCheckoutEnabled ? mockSupportCount : 0}::int`,
       })
       .from(creatorProfiles)
       .leftJoin(

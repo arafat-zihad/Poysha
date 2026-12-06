@@ -130,7 +130,7 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
                     <li key={row.id} className="grid gap-2 px-5 py-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                         <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name?.trim() || "Unknown supporter"}</p>
-                        <p className="font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}{row.simulated && <span className="ml-2 text-xs text-neutral-500">Support record</span>}</p>
+                        <p className="font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}</p>
                       </div>
                       {completed && (
                         <time dateTime={row.completedAt ?? undefined} className="text-sm text-neutral-600">
@@ -161,7 +161,7 @@ export function CreatorSupporters({ isCopied, onCopy }: { isCopied: boolean; onC
                         <tr key={row.id} className="align-top">
                           <td className="px-3 py-3.5 pl-5 tabular-nums text-neutral-500 sm:pl-8">{data.offset + index + 1}</td>
                           <th scope="row" className="min-w-28 max-w-48 break-words px-3 py-3.5 font-semibold text-neutral-950">{row.name?.trim() || "Unknown supporter"}</th>
-                          <td className="whitespace-nowrap px-3 py-3.5 text-right font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}{row.simulated && <span className="block text-xs text-neutral-500">Support record</span>}</td>
+                          <td className="whitespace-nowrap px-3 py-3.5 text-right font-semibold tabular-nums">{amountFormat.format(row.amount as `${number}`)}</td>
                           <td className="whitespace-nowrap px-3 py-3.5 tabular-nums text-neutral-600">{completed ? <time dateTime={row.completedAt ?? undefined} title="Bangladesh time">{timeFormat.format(completed)}</time> : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3.5 tabular-nums text-neutral-600">{completed ? <time dateTime={row.completedAt ?? undefined} title="Bangladesh time">{dateFormat.format(completed)}</time> : "—"}</td>
                           <td className="w-2/5 min-w-44 px-3 py-3.5 pr-5 text-neutral-700 sm:pr-8"><SupporterComment comment={row.comment} /></td>

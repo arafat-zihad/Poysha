@@ -142,9 +142,7 @@ function SupportActivity({ data }: { data: AnalyticsData | undefined }) {
 
   return (
     <Card className={cardStyle}>
-      <ReportHeading title="Support activity" description={activity?.includesMockPayments
-        ? "Last 7 days, including mock checkout activity."
-        : "Views and checkout activity in the last 7 days."} />
+      <ReportHeading title="Support activity" description="Views and checkout activity in the last 7 days." />
       <div className="overflow-x-auto">
         <table aria-label="Support activity" className="w-full min-w-[245px] text-sm">
           <thead className="border-b border-slate-100 text-sm font-bold uppercase tracking-wide text-slate-500">

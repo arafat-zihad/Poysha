@@ -549,12 +549,6 @@ export function CreatorDashboard({ username }: { username: string }) {
                         Total earnings <span className="ml-1 font-semibold tabular-nums text-neutral-700">{earnings ? withdrawalCurrency(earnings.totalEarned) : "—"}</span>
                       </p>
                     </div>
-                    {earnings && earnings.simulatedSupporters > 0 && (
-                      <p className="mt-3 text-sm text-neutral-600">
-                        Support activity <span className="font-semibold tabular-nums">{withdrawalCurrency(earnings.simulatedSupport)}</span>
-                        {" · "}{earnings.simulatedSupporters} completed {earnings.simulatedSupporters === 1 ? "record" : "records"}
-                      </p>
-                    )}
                     <Link href={sectionHref("withdrawals")} className={buttonVariants({ variant: "outline", className: "mt-4 h-10 gap-2 rounded-xl px-4" })}>
                       <Wallet aria-hidden="true" />
                       {earnings && Number(earnings.availableAmount) > 0 && !earningsUnavailable ? "Withdraw funds" : "View withdrawals"}

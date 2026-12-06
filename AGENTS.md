@@ -2,7 +2,7 @@
 
 ## UI and UX checklist
 
-Current focus is the creator journey from claiming a username to sharing a public page. Payment features are out of scope for this phase.
+Current focus is the creator journey from claiming a username to sharing a public page. Payment features are out of scope for this phase. The hosted sandbox uses the same user-facing checkout, earnings, and withdrawal language as the regular flow. Keep its payment and payout records isolated from live settlement.
 
 ### 1. Fix interaction and layout issues
 
