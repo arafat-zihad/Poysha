@@ -38,6 +38,11 @@ async function readSupportActivity(profileId) {
 async function getCreatorAnalytics(req, res) {
   res.set("Cache-Control", "private, no-store");
 
+  const { days } = req.query;
+  if (days !== undefined && !["7", "30", "90"].includes(days)) {
+    return res.status(400).json({ message: "Choose a 7, 30, or 90 day range." });
+  }
+
   try {
     const [profile] = await db
       .select({
@@ -59,6 +64,15 @@ async function getCreatorAnalytics(req, res) {
     if (![process.env.NEXT_PUBLIC_CHOKH_URL, process.env.NEXT_PUBLIC_CHOKH_SITE_ID, process.env.CHOKH_API_KEY]
       .every((value) => value?.trim())) {
       return res.status(503).json({ message: "Creator analytics is not configured yet. Contact Poysha support." });
+    }
+
+    if (days !== undefined) {
+      const views = await readCreatorAnalytics(profile, Number(days));
+      if (!views) {
+        return res.status(503).json({ message: "Creator analytics is temporarily unavailable." });
+      }
+      const { totalViews, change, series } = views;
+      return res.json({ message: "Creator views retrieved successfully.", data: { totalViews, change, series } });
     }
 
     const [data, supportActivity] = await Promise.all([

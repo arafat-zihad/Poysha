@@ -166,6 +166,12 @@ export function getCreatorAnalytics(signal: AbortSignal) {
   return request<CreatorDashboardAnalytics>("/api/creator/analytics", { signal });
 }
 
+export type CreatorViews = Pick<CreatorAnalytics, "totalViews" | "change" | "series">;
+
+export function getCreatorViews(days: number, signal: AbortSignal) {
+  return request<CreatorViews>(`/api/creator/analytics?days=${days}`, { signal });
+}
+
 export function checkUsernameAvailability(user: string, signal: AbortSignal) {
   const query = new URLSearchParams({ user });
   return request<{ available: boolean }>(`/api/auth/username-availability?${query}`, { signal, cache: "no-store" });

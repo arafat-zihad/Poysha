@@ -9,6 +9,8 @@ import { ViewsChart } from "@/src/components/analytics/views-chart";
 import { DashboardSectionHeading } from "./dashboard-section-heading";
 import {
   getCreatorAnalytics,
+  getCreatorViews,
+  type CreatorViews,
   type AnalyticsComparison,
   type AnalyticsRow,
   type CreatorDashboardAnalytics as AnalyticsData,
@@ -243,12 +245,62 @@ function SharePerformance({ report, username }: { report: AnalyticsData["sharePe
   );
 }
 
+function CreatorViewsChart({ days, data }: { days: number; data?: CreatorViews }) {
+  const change = data?.change ?? null;
+  const TrendIcon = change !== null && change < 0 ? TrendingDown : TrendingUp;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Metric value={data?.totalViews} label={`Total views in the last ${days} days.`} />
+        {change !== null && (
+          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${change < 0 ? "bg-red-100 text-red-700" : change > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+            {change !== 0 && <TrendIcon aria-label={change < 0 ? "Down" : "Up"} className="size-3.5" />}
+            {Math.abs(change).toFixed(1)}% vs prior {days} days
+          </span>
+        )}
+      </div>
+      <ViewsChart points={data?.series} days={days} className="mt-7"
+        emptyMessage="No data yet. Views will appear here as people visit your page." />
+    </>
+  );
+}
+
+function RangedCreatorViews({ days }: { days: number }) {
+  const [data, setData] = useState<CreatorViews>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getCreatorViews(days, controller.signal)
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setData(data);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(error instanceof Error ? error.message : "Could not load views.");
+        }
+      });
+    return () => controller.abort();
+  }, [days]);
+
+  return (
+    <>
+      <p role="status" className={error ? "py-4 text-sm text-slate-600" : "sr-only"}>
+        {error || (data ? `Views for the last ${days} days loaded.` : `Loading views for the last ${days} days…`)}
+      </p>
+      {!error && <CreatorViewsChart days={days} data={data} />}
+    </>
+  );
+}
+
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; data: AnalyticsData };
 
 export function CreatorAnalytics({ username }: { username: string }) {
+  const [days, setDays] = useState(7);
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -281,8 +333,6 @@ export function CreatorAnalytics({ username }: { username: string }) {
   }
 
   const data = state.status === "ready" ? state.data : undefined;
-  const change = data?.change ?? null;
-  const TrendIcon = change !== null && change < 0 ? TrendingDown : TrendingUp;
 
   return (
     <section aria-label="Creator analytics" className="@container grid gap-5 sm:gap-6">
@@ -309,17 +359,17 @@ export function CreatorAnalytics({ username }: { username: string }) {
         <>
           <div className="grid gap-4 @min-[640px]:grid-cols-[minmax(0,3.125fr)_minmax(0,1fr)]">
             <Card className="landing-metal-rim min-w-0 gap-0 rounded-2xl px-5 pb-4 pt-5 text-slate-900 shadow-sm ring-0">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <Metric value={data?.totalViews} label="Total views in the last 7 days." />
-                {change !== null && (
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${change < 0 ? "bg-red-100 text-red-700" : change > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
-                    {change !== 0 && <TrendIcon aria-label={change < 0 ? "Down" : "Up"} className="size-3.5" />}
-                    {Math.abs(change).toFixed(1)}% vs prior 7 days
-                  </span>
-                )}
+              <div role="group" aria-label="Views date range"
+                className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-neutral-200 bg-white p-1">
+                {[7, 30, 90].map((range) => (
+                  <Button key={range} type="button" variant="ghost" size="sm" aria-pressed={days === range}
+                    className="h-9 px-2 text-sm text-zinc-600 aria-pressed:border-zinc-300 aria-pressed:bg-[#eef0f3] aria-pressed:font-bold aria-pressed:text-(--ink)"
+                    onClick={() => setDays(range)}>Last {range} days</Button>
+                ))}
               </div>
-              <ViewsChart points={data?.series} days={7} className="mt-7"
-                emptyMessage="No data yet. Views will appear here as people visit your page." />
+              {days === 7 ? <CreatorViewsChart days={days} data={data} /> : (
+                <RangedCreatorViews key={`${days}:${attempt}`} days={days} />
+              )}
             </Card>
             <Card className={cardStyle}>
               <header className="border-b border-slate-100 px-5 py-5">
