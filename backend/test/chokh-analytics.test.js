@@ -53,7 +53,7 @@ test("reads scoped Chokh traffic for the Dhaka calendar and coalesces concurrent
     return { rows: {
       country: [row("BD", from === prior ? 5 : 3)],
       device: [row("desktop", 3)],
-      os: [row("macOS", 3)],
+      os: [row("macOS", 1), row("Mac OS", 1)],
       referrer: [row("https://source.example/private?secret=example", 1)],
     }[params.get("dim")] };
   });
@@ -70,6 +70,7 @@ test("reads scoped Chokh traffic for the Dhaka calendar and coalesces concurrent
   assert.deepEqual(report.series.map(({ views }) => views), [0, 0, 0, 0, 0, 0, 1]);
   assert.deepEqual(report.pages, [{ key: "/mina", views: 3, change: -40 }]);
   assert.deepEqual(report.countries, [{ key: "BD", views: 3, change: -40 }]);
+  assert.deepEqual(report.systems, [{ key: "macOS", views: 2 }, { key: "(unknown)", views: 1 }]);
   assert.deepEqual(report.referrers, [
     { key: "Direct / Unknown", views: 2 },
     { key: "source.example", views: 1 },

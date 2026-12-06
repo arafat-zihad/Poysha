@@ -388,11 +388,11 @@ export function CreatorAnalytics({ username }: { username: string }) {
               description="Views by country in the last 7 days."
               column="Country"
               rows={data?.countries}
-              empty={data?.totalViews ? "No country data for these views. Local visits have no public IP address." : undefined}
+              empty={data?.totalViews ? "Chokh couldn’t determine a country for the views in this period." : undefined}
             />
             <SharePerformance report={data?.sharePerformance} username={username} />
             <Card className={cardStyle}>
-              <ReportHeading title="Operating systems" description="Views by visitor operating system." />
+              <ReportHeading title="Operating systems" description="Views by visitor operating system in the last 7 days." />
               <BreakdownBars rows={data?.systems} />
             </Card>
           </div>

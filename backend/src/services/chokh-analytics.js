@@ -65,11 +65,45 @@ function referrerDomains(report, total) {
     .slice(0, 5);
 }
 
-function deviceViews(report, total) {
+function includeUnknownViews(report, total) {
   if (!report) return null;
-  const viewsWithDevice = report.rows.reduce((sum, row) => sum + row.views, 0);
-  if (!report.complete || total === null || total <= viewsWithDevice) return report.rows;
-  return [...report.rows, { key: "(unknown)", views: total - viewsWithDevice }];
+  const reportedViews = report.rows.reduce((sum, row) => sum + row.views, 0);
+  if (!report.complete || total === null || total <= reportedViews) return report.rows;
+  return [...report.rows, { key: "(unknown)", views: total - reportedViews }];
+}
+
+const systemNames = new Map([
+  ["mac os", "macOS"],
+  ["mac os x", "macOS"],
+  ["macos", "macOS"],
+  ["windows", "Windows"],
+  ["android", "Android"],
+  ["ios", "iOS"],
+  ["ipados", "iPadOS"],
+  ["chrome os", "ChromeOS"],
+  ["chromeos", "ChromeOS"],
+  ["linux", "Linux"],
+  ["", "(unknown)"],
+  ["unknown", "(unknown)"],
+]);
+
+function operatingSystemViews(report, total) {
+  const rows = includeUnknownViews(report, total);
+  if (!rows) return null;
+
+  const counts = new Map();
+  for (const { key, views } of rows) {
+    const label = systemNames.get(key.trim().toLowerCase()) ?? key;
+    counts.set(label, (counts.get(label) ?? 0) + views);
+  }
+  const unknown = counts.get("(unknown)");
+  counts.delete("(unknown)");
+
+  const systems = Array.from(counts, ([key, views]) => ({ key, views }))
+    .sort((a, b) => b.views - a.views || a.key.localeCompare(b.key))
+    .slice(0, 5);
+  if (unknown) systems.push({ key: "(unknown)", views: unknown });
+  return systems;
 }
 
 async function requestReport({ origin, siteId, token }, name, params) {
@@ -168,8 +202,8 @@ async function loadReport({ origin, siteId, token, username, assignedAt, today, 
       change: change(row.views, previousCountries.get(row.key)),
     })) ?? null,
     referrers: referrerDomains(values.referrers, values.total),
-    systems: values.systems?.rows.slice(0, 5) ?? null,
-    devices: deviceViews(values.devices, values.total),
+    systems: operatingSystemViews(values.systems, values.total),
+    devices: includeUnknownViews(values.devices, values.total),
     ...(sharePerformance && {
       sharePerformance: {
         sources: values.shareSources?.rows.filter(({ key }) => key && key !== "(unknown)").slice(0, 5) ?? null,
