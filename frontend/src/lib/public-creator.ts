@@ -1,10 +1,12 @@
 import { cache } from "react";
 import type { PublicCreatorProfile } from "./api";
+import { apiProxyOrigin } from "./api-proxy";
+import { directApiUrl, localApiUrl } from "./api-url";
 
 export const getPublicCreator = cache(async (username: string): Promise<PublicCreatorProfile | null> => {
   if (!/^[a-z0-9_]{1,30}$/.test(username)) return null;
 
-  const api = (process.env.API_PROXY_TARGET?.trim() || process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
+  const api = apiProxyOrigin() ?? directApiUrl() ?? localApiUrl;
   const response = await fetch(`${api}/api/creator/profile/${encodeURIComponent(username)}`, {
     cache: "no-store",
     redirect: "error",

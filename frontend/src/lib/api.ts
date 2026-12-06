@@ -1,12 +1,14 @@
+import { directApiUrl, localApiUrl } from "./api-url";
+
 function apiUrl() {
   if (process.env.NEXT_PUBLIC_SAME_ORIGIN_API === "true") return "";
-  const configuredUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (configuredUrl !== undefined) return configuredUrl.replace(/\/+$/, "");
+  const configuredUrl = directApiUrl();
+  if (configuredUrl) return configuredUrl;
   if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
       window.location.hostname === "127.0.0.1") {
     return "http://127.0.0.1:5001";
   }
-  return "http://localhost:5001";
+  return localApiUrl;
 }
 
 type ApiResponse<T> = {

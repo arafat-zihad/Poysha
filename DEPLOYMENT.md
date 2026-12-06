@@ -27,6 +27,8 @@ Push the prepared branch to GitHub before importing it into Vercel or Render.
 4. Check both `/api/health/live` and `/api/platform/status` on the Render URL. Then set the Vercel **Production** variable `API_PROXY_TARGET` to the Render origin, for example `https://poysha-api.onrender.com`, and redeploy. Leave `NEXT_PUBLIC_API_URL` unset for this setup. The frontend forwards browser API requests through its own origin, so creator and owner cookies work on the stable Vercel domain.
 5. Open the stable Vercel URL and test creator signup, sign-in, profile edits, the public profile in a private window, and sign-out. If you provisioned an owner, test setup and MFA there too. Use the exact configured Vercel hostname for authentication. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites#rewrites-to-external-origins)
 
+Check the trusted ingress configuration before opening registrations. With the default empty `TRUSTED_PROXY_CIDRS`, requests behind Render's proxy can share an authentication rate limit. Set this variable only to verified proxy IPs or CIDRs, and verify client IP handling for both the Render service URL and the Vercel rewrite. [Render client IP guidance](https://render.com/articles/how-render-handles-ddos-attacks) · [Express proxy settings](https://expressjs.com/en/guide/behind-proxies.html)
+
 ## 1. Prepare Neon
 
 1. Create a project in AWS Asia Pacific (Singapore). For a new installation, use an empty branch. For a cutover with existing data, verify a backup and preserve the existing `ADMIN_TOTP_KEY` before migrating.

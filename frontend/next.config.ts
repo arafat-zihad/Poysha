@@ -1,24 +1,16 @@
 import type { NextConfig } from "next";
-import { withChokh } from "@chokh/next/config";
+import { apiProxyOrigin, apiProxySource } from "./src/lib/api-proxy";
 import { chokhUrl } from "./src/lib/chokh-url";
 
-const apiProxyTarget = process.env.API_PROXY_TARGET?.trim();
-const apiOrigin = apiProxyTarget ? URL.parse(apiProxyTarget) : null;
-if (apiProxyTarget && (!apiOrigin || apiOrigin.username || apiOrigin.password ||
-    apiOrigin.pathname !== "/" || apiOrigin.search || apiOrigin.hash ||
-    (apiOrigin.protocol !== "https:" &&
-      !(apiOrigin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(apiOrigin.hostname))))) {
-  throw new Error("API_PROXY_TARGET must be an HTTPS origin. Local testing can use loopback HTTP.");
-}
-
-const apiSource = "/api/:service(auth|creator|admin|health|platform|mock-payments)/:path*";
+const apiOrigin = apiProxyOrigin();
+chokhUrl();
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  env: { NEXT_PUBLIC_SAME_ORIGIN_API: String(Boolean(apiOrigin)) },
   ...(apiOrigin && {
-    env: { NEXT_PUBLIC_SAME_ORIGIN_API: "true" },
     async rewrites() {
-      return [{ source: apiSource, destination: `${apiOrigin.origin}/api/:service/:path*` }];
+      return [{ source: apiProxySource, destination: `${apiOrigin}/api/:service/:path*` }];
     },
   }),
   async headers() {
@@ -32,7 +24,7 @@ const nextConfig: NextConfig = {
     }];
     if (apiOrigin) {
       routes.push({
-        source: apiSource,
+        source: apiProxySource,
         headers: [
           { key: "Cache-Control", value: "private, no-store" },
           { key: "x-vercel-enable-rewrite-caching", value: "0" },
@@ -57,6 +49,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withChokh(nextConfig, {
-  url: chokhUrl(),
-});
+export default nextConfig;
