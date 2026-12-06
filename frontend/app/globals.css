@@ -228,7 +228,7 @@ button, input { font: inherit; }
 .hero-button:hover { --metal-fill: #f4d400; }
 .hero-button:focus-visible, .cta-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.how-section { padding:110px 24px 120px; text-align:center; background:#fafafa; }
+.how-section { padding:110px 24px 120px; text-align:center; background:linear-gradient(180deg,#fffdf1 0,#fafafa 96px); }
 .section-eyebrow {
   margin-bottom: 12px;
   color: #626873;
