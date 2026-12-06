@@ -28,6 +28,15 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("DB_PORT must be an integer between 1 and 65535.");
 }
 
+const configuredTimeout = process.env.DB_CONNECTION_TIMEOUT_MS?.trim();
+const connectionTimeoutMillis = configuredTimeout
+  ? Number(configuredTimeout)
+  : (process.env.NODE_ENV === "production" ? 10_000 : 0);
+if (configuredTimeout && (!/^\d+$/.test(configuredTimeout) ||
+    connectionTimeoutMillis < 1 || connectionTimeoutMillis > 2_147_483_647)) {
+  throw new Error("DB_CONNECTION_TIMEOUT_MS must be an integer between 1 and 2147483647.");
+}
+
 const { ssl } = require("./db-tls");
 
 const databaseOptions = {
@@ -38,7 +47,7 @@ const databaseOptions = {
   password: process.env.DB_PASSWORD,
   ssl,
 };
-const pool = new Pool(databaseOptions);
+const pool = new Pool({ ...databaseOptions, connectionTimeoutMillis });
 
 const db = drizzle({
   client: pool,
