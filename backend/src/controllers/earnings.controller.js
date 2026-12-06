@@ -24,15 +24,13 @@ async function getCreatorSupporters(req, res) {
                payment.confirmed_at AS sort_at, NULL::text AS name, NULL::text AS comment
         FROM support_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
         WHERE payment.status = 'confirmed'
-        ${mockCheckoutEnabled ? sql`
-          UNION ALL
-          SELECT payment.id, 'mock', payment.amount, payment.resolved_at,
-                 COALESCE(payment.resolved_at, payment.created_at), payment.supporter_name, payment.message
-          FROM mock_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
-          WHERE payment.status = 'completed'
-        ` : sql.empty()}
+        UNION ALL
+        SELECT payment.id, 'mock', payment.amount, payment.resolved_at,
+               COALESCE(payment.resolved_at, payment.created_at), payment.supporter_name, payment.message
+        FROM mock_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
+        WHERE payment.status = 'completed'
       )
-      SELECT md5(source || id::text) AS id, amount::text, completed_at AS "completedAt", name, comment
+      SELECT md5(source || id::text) AS id, source = 'mock' AS simulated, amount::text, completed_at AS "completedAt", name, comment
       FROM support
       ORDER BY sort_at DESC, source DESC, support.id DESC
       LIMIT ${supportersPageSize + 1} OFFSET ${offset}

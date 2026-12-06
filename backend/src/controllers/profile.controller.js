@@ -1,6 +1,6 @@
 const { and, eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
-const { mockSupportCount } = require("../config/mock-payments");
+const { mockCheckoutEnabled, mockSupportCount } = require("../config/mock-payments");
 const { sandboxEnabled } = require("../services/shurjopay-sandbox");
 const { accountActivity, creatorEarnings, creatorProfiles, users } = require("../db/schema");
 const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorProfile } = require("../services/creator-profile");
@@ -108,7 +108,7 @@ function readPublicProfile(username, { legacy = false } = {}) {
         about: legacy ? creatorProfiles.bio : creatorProfiles.about,
         profilePhoto: creatorProfiles.profilePhoto,
         fullName: users.fullName,
-        supporters: sql`(COUNT(${creatorEarnings.id}) + ${mockSupportCount})::int`,
+        supporters: sql`(COUNT(${creatorEarnings.id}) + ${mockCheckoutEnabled ? mockSupportCount : 0})::int`,
       })
       .from(creatorProfiles)
       .innerJoin(users, eq(creatorProfiles.userId, users.id))
