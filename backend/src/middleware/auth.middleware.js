@@ -1,10 +1,35 @@
 const { and, eq, isNull } = require("drizzle-orm");
 const { db } = require("../config/db");
-const { revokedCreatorSessions, users } = require("../db/schema");
+const { creatorProfiles, revokedCreatorSessions, users } = require("../db/schema");
 
 const { readSession } = require("../services/creator-session");
 
-const protect = async (req, res, next) => {
+const currentCreatorFields = {
+  id: users.id,
+  fullName: users.fullName,
+  email: users.email,
+  role: users.role,
+  username: creatorProfiles.username,
+  profilePhoto: creatorProfiles.profilePhoto,
+  bio: creatorProfiles.bio,
+  about: creatorProfiles.about,
+};
+
+async function readAccountForSession(session, includeProfile) {
+  const query = db.select({
+    userId: users.id, role: users.role, status: users.status, sessionVersion: users.sessionVersion,
+    ...(includeProfile && { currentCreator: currentCreatorFields }),
+  })
+    .from(users)
+    .leftJoin(revokedCreatorSessions, eq(revokedCreatorSessions.tokenHash, session.tokenHash));
+  if (includeProfile) query.leftJoin(creatorProfiles, eq(users.id, creatorProfiles.userId));
+  const [account] = await query
+    .where(and(eq(users.id, session.userId), isNull(revokedCreatorSessions.tokenHash)))
+    .limit(1);
+  return account;
+}
+
+async function protectCreator(req, res, next, includeProfile = false) {
   res.set("Cache-Control", "private, no-store");
   const token = req.cookies?.token;
   if (!token) {
@@ -21,13 +46,9 @@ const protect = async (req, res, next) => {
   }
 
   try {
-    const [account] = await db.select({
-      userId: users.id, role: users.role, status: users.status, sessionVersion: users.sessionVersion,
-    })
-      .from(users)
-      .leftJoin(revokedCreatorSessions, eq(revokedCreatorSessions.tokenHash, session.tokenHash))
-      .where(and(eq(users.id, session.userId), isNull(revokedCreatorSessions.tokenHash)))
-      .limit(1);
+    const account = includeProfile
+      ? await readAccountForSession(session, true).catch(() => readAccountForSession(session, false))
+      : await readAccountForSession(session, false);
     if (!account || account.role !== "creator") {
       return res.status(401).json({ message: "Account session is no longer valid. Please log in again." });
     }
@@ -37,12 +58,22 @@ const protect = async (req, res, next) => {
     if (account.sessionVersion !== session.sessionVersion) {
       return res.status(401).json({ message: "Your session has ended. Please log in again." });
     }
-    req.user = account;
+    const { currentCreator, ...user } = account;
+    req.user = user;
+    req.currentCreator = currentCreator;
   } catch (error) {
     console.error("Session lookup failed:", error.cause?.code ?? error.code ?? error.name);
     return res.status(503).json({ message: "Could not verify your session. Please try again shortly." });
   }
   next();
-};
+}
 
-module.exports = { protect };
+function protect(req, res, next) {
+  return protectCreator(req, res, next);
+}
+
+function protectWithProfile(req, res, next) {
+  return protectCreator(req, res, next, true);
+}
+
+module.exports = { protect, protectWithProfile, currentCreatorFields };

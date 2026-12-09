@@ -70,7 +70,7 @@ app.get("/api/platform/status", loadPlatformControls, (req, res) => {
 });
 const platformGate = [loadPlatformControls, requirePlatformAvailable];
 app.use("/api/auth", authRoutes);
-app.use("/api/creator/profile", platformGate, profileRoutes);
+app.use("/api/creator/profile", profileRoutes);
 app.use("/api/creator/earnings", platformGate, earningsRoutes);
 app.use("/api/creator/withdrawals", platformGate, withdrawalRoutes);
 app.use("/api/creator/analytics", platformGate, analyticsRoutes);

@@ -9,7 +9,7 @@ const {
 } = require("../controllers/auth.controller");
 
 const { loadPlatformControls, requirePlatformAvailable } = require("../services/platform-controls");
-const { protect } = require("../middleware/auth.middleware");
+const { protectWithProfile } = require("../middleware/auth.middleware");
 
 const { limitAuthAttempts } = require("../services/auth-attempts");
 
@@ -21,6 +21,6 @@ router.get("/username-availability", limitAuthAttempts("username-availability", 
 router.post("/register", limitAuthAttempts("registration", 20, 300), register);
 router.post("/login", limitAuthAttempts("creator-login", 20, 300), login);
 
-router.get("/me", protect, getMe);
+router.get("/me", protectWithProfile, getMe);
 
 module.exports = router;

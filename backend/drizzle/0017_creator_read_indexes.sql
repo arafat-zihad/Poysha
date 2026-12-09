@@ -1,0 +1,3 @@
+CREATE INDEX "support_payments_creator_confirmed_idx" ON "support_payments" USING btree ("creator_profile_id","confirmed_at","id") WHERE "support_payments"."status" = 'confirmed';--> statement-breakpoint
+CREATE INDEX "mock_payments_creator_created_idx" ON "mock_payments" USING btree ("creator_profile_id","created_at");--> statement-breakpoint
+CREATE INDEX "mock_payments_creator_completed_idx" ON "mock_payments" USING btree ("creator_profile_id",COALESCE("resolved_at", "created_at"),"id") WHERE "mock_payments"."status" = 'completed';

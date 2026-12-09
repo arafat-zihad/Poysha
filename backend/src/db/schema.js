@@ -125,6 +125,8 @@ const supportPayments = pgTable("support_payments", {
   uniqueIndex("support_payments_provider_reference_idx").on(table.provider, table.providerReference),
   index("support_payments_created_idx").on(table.createdAt, table.id),
   index("support_payments_creator_created_idx").on(table.creatorProfileId, table.createdAt, table.id),
+  index("support_payments_creator_confirmed_idx").on(table.creatorProfileId, table.confirmedAt, table.id)
+    .where(sql`${table.status} = 'confirmed'`),
   index("support_payments_pending_review_idx").on(table.reviewAfter).where(sql`${table.status} = 'pending'`),
   check("support_payments_amount_check", sql`${table.amount} > 0`),
   check("support_payments_currency_check", sql`${table.currency} = 'BDT'`),
@@ -238,6 +240,10 @@ const mockPayments = pgTable(
   },
   (table) => [
     index("mock_payments_creator_status_idx").on(table.creatorProfileId, table.status),
+    index("mock_payments_creator_created_idx").on(table.creatorProfileId, table.createdAt),
+    index("mock_payments_creator_completed_idx")
+      .on(table.creatorProfileId, sql`COALESCE(${table.resolvedAt}, ${table.createdAt})`, table.id)
+      .where(sql`${table.status} = 'completed'`),
     check("mock_payments_amount_check", sql`${table.amount} > 0`),
     check("mock_payments_payment_fee_check", sql`${table.paymentFeeAmount} BETWEEN 0 AND ${table.amount}`),
     check("mock_payments_status_check", sql`${table.status} IN ('pending', 'completed', 'cancelled')`),

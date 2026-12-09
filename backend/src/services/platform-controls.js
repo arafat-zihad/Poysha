@@ -20,9 +20,18 @@ async function readControls(connection = db, lock) {
 
 async function requirePlatformAvailable(req, res, next) {
   if (req.platformControls.maintenance) {
-    return res.status(503).set("Retry-After", "120").json({ message: maintenanceMessage });
+    return respondToMaintenance(res);
   }
   next();
+}
+
+function respondToMaintenance(res) {
+  return res.status(503).set("Retry-After", "120").json({ message: maintenanceMessage });
+}
+
+function respondToUnavailableControls(res, error) {
+  console.error("Platform controls unavailable:", error.cause?.code ?? error.code ?? error.name);
+  return res.status(503).json({ message: "Platform availability could not be checked. Please try again shortly." });
 }
 
 async function loadPlatformControls(req, res, next) {
@@ -30,10 +39,12 @@ async function loadPlatformControls(req, res, next) {
   try {
     req.platformControls = await readControls();
   } catch (error) {
-    console.error("Platform controls unavailable:", error.cause?.code ?? error.code ?? error.name);
-    return res.status(503).json({ message: "Platform availability could not be checked. Please try again shortly." });
+    return respondToUnavailableControls(res, error);
   }
   next();
 }
 
-module.exports = { readControls, loadPlatformControls, requirePlatformAvailable, maintenanceMessage, checkoutMessage, registrationsMessage };
+module.exports = {
+  readControls, loadPlatformControls, requirePlatformAvailable, respondToMaintenance, respondToUnavailableControls,
+  maintenanceMessage, checkoutMessage, registrationsMessage,
+};

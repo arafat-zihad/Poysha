@@ -16,21 +16,27 @@ async function getCreatorSupporters(req, res) {
   }
 
   try {
+    const verifiedSupport = sql`
+      SELECT payment.id, 'verified' AS source, payment.amount, payment.confirmed_at AS completed_at,
+             payment.confirmed_at AS sort_at, NULL::text AS name, NULL::text AS comment
+      FROM support_payments AS payment
+      WHERE payment.creator_profile_id = (SELECT id FROM creator) AND payment.status = 'confirmed'
+    `;
+    // A row below the requested window in its own source cannot enter the merged window.
+    const perSourceLimit = sql`${offset}::bigint + ${supportersPageSize + 1}::bigint`;
     const { rows } = await db.execute(sql`
       WITH creator AS (
         SELECT id FROM creator_profiles WHERE user_id = ${req.user.userId}
       ), support AS (
-        SELECT payment.id, 'verified' AS source, payment.amount, payment.confirmed_at AS completed_at,
-               payment.confirmed_at AS sort_at, NULL::text AS name, NULL::text AS comment
-        FROM support_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
-        WHERE payment.status = 'confirmed'
         ${mockCheckoutEnabled ? sql`
+          (${verifiedSupport} ORDER BY payment.confirmed_at DESC, payment.id DESC LIMIT ${perSourceLimit})
           UNION ALL
-          SELECT payment.id, 'mock', payment.amount, payment.resolved_at,
-                 COALESCE(payment.resolved_at, payment.created_at), payment.supporter_name, payment.message
-          FROM mock_payments AS payment JOIN creator ON creator.id = payment.creator_profile_id
-          WHERE payment.status = 'completed'
-        ` : sql.empty()}
+          (SELECT payment.id, 'mock', payment.amount, payment.resolved_at,
+                  COALESCE(payment.resolved_at, payment.created_at) AS sort_at, payment.supporter_name, payment.message
+           FROM mock_payments AS payment
+           WHERE payment.creator_profile_id = (SELECT id FROM creator) AND payment.status = 'completed'
+           ORDER BY sort_at DESC, payment.id DESC LIMIT ${perSourceLimit})
+        ` : verifiedSupport}
       )
       SELECT md5(source || id::text) AS id, amount::text, completed_at AS "completedAt", name, comment
       FROM support

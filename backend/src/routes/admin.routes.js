@@ -20,13 +20,12 @@ const { readCreatorTimeline } = require("../services/creator-timeline");
 const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorProfile, ownerProfileActions } = require("../services/creator-profile");
 const { readSystemHealth, readRecoveryHistory } = require("../services/system-health");
 const { readOwnerWithdrawals, approveWithdrawal } = require("../services/withdrawals");
+const { missingAccountPasswordHash } = require("../services/passwords");
 
 const { limitAuthAttempts } = require("../services/auth-attempts");
 
 const router = express.Router();
 const pageSize = 25;
-// An unrelated bcrypt hash keeps comparisons similar for unknown accounts.
-const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 
 router.use((req, res, next) => {
   res.set("Cache-Control", "private, no-store");
@@ -60,7 +59,7 @@ router.post("/session", limitAuthAttempts("owner-login", 10, 300), async (req, r
     .where(and(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`, eq(users.role, "admin"), eq(users.status, "active")))
     .limit(1);
 
-  const passwordMatches = await bcrypt.compare(password, owner?.passwordHash ?? dummyHash);
+  const passwordMatches = await bcrypt.compare(password, owner?.passwordHash ?? missingAccountPasswordHash);
   const invalid = () => res.status(401).json({ message: "Invalid owner credentials or verification code." });
   if (!owner || !passwordMatches) return invalid();
   const step = verifyTotp(decryptTotp(owner.secret, owner.id), code);

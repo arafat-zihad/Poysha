@@ -11,26 +11,32 @@ async function readSupportActivity(profileId) {
       SELECT ((date_trunc('day', statement_timestamp() AT TIME ZONE 'Asia/Dhaka')
                - interval '6 days') AT TIME ZONE 'Asia/Dhaka') AS start_at,
              statement_timestamp() AS end_at
-    ), checkouts AS (
-      SELECT created_at, confirmed_at AS completed_at, false AS mock
-      FROM support_payments
-      WHERE creator_profile_id = ${profileId}
+    ), counts AS (
+      SELECT COUNT(*) AS started, 0 AS completed, false AS mock
+      FROM support_payments, bounds
+      WHERE creator_profile_id = ${profileId} AND created_at BETWEEN start_at AND end_at
+      UNION ALL
+      SELECT 0, COUNT(*), false
+      FROM support_payments, bounds
+      WHERE creator_profile_id = ${profileId} AND status = 'confirmed'
+        AND confirmed_at BETWEEN start_at AND end_at
       ${mockCheckoutEnabled ? sql`
         UNION ALL
-        SELECT created_at, CASE WHEN status = 'completed' THEN resolved_at END, true
-        FROM mock_payments
-        WHERE creator_profile_id = ${profileId}
+        SELECT COUNT(*), 0, true
+        FROM mock_payments, bounds
+        WHERE creator_profile_id = ${profileId} AND created_at BETWEEN start_at AND end_at
+        UNION ALL
+        SELECT 0, COUNT(*), true
+        FROM mock_payments, bounds
+        WHERE creator_profile_id = ${profileId} AND status = 'completed'
+          AND resolved_at IS NOT NULL
+          AND COALESCE(resolved_at, created_at) BETWEEN start_at AND end_at
       ` : sql.empty()}
-    ), activity AS (
-      SELECT created_at BETWEEN start_at AND end_at AS started,
-             completed_at BETWEEN start_at AND end_at AS completed,
-             mock
-      FROM checkouts, bounds
     )
-    SELECT (COUNT(*) FILTER (WHERE started))::int AS "checkoutsStarted",
-           (COUNT(*) FILTER (WHERE completed))::int AS "paymentsCompleted",
-           COALESCE(bool_or(mock AND (started OR completed)), false) AS "includesMockPayments"
-    FROM activity
+    SELECT SUM(started)::int AS "checkoutsStarted",
+           SUM(completed)::int AS "paymentsCompleted",
+           bool_or(mock AND (started > 0 OR completed > 0)) AS "includesMockPayments"
+    FROM counts
   `);
   return activity;
 }

@@ -2,8 +2,9 @@ const { and, eq, sql } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { mockCheckoutEnabled, mockSupportCount } = require("../config/mock-payments");
 const { sandboxEnabled } = require("../services/shurjopay-sandbox");
-const { accountActivity, creatorEarnings, creatorProfiles, users } = require("../db/schema");
+const { accountActivity, creatorEarnings, creatorProfiles, platformControls, users } = require("../db/schema");
 const { parseProfileUpdate, profileRevision, readEditableCreator, writeCreatorProfile } = require("../services/creator-profile");
+const { readControls, respondToMaintenance, respondToUnavailableControls } = require("../services/platform-controls");
 
 const updateProfile = async (req, res) => {
   try {
@@ -101,33 +102,46 @@ const getProfile = async (req, res) => {
 };
 
 function readPublicProfile(username, { legacy = false } = {}) {
+  const profile = db
+    .select({
+      username: creatorProfiles.username,
+      bio: legacy ? sql`null::text`.as("bio") : creatorProfiles.bio,
+      about: legacy ? sql`${creatorProfiles.bio}`.as("about") : creatorProfiles.about,
+      profilePhoto: creatorProfiles.profilePhoto,
+      fullName: users.fullName,
+      supporters: sql`((SELECT COUNT(*) FROM ${creatorEarnings}
+        WHERE ${creatorEarnings.creatorProfileId} = ${creatorProfiles.id})
+        + ${mockCheckoutEnabled ? mockSupportCount : 0})::int`.as("supporters"),
+    })
+    .from(creatorProfiles)
+    .innerJoin(users, eq(creatorProfiles.userId, users.id))
+    .where(and(
+      eq(platformControls.maintenance, false),
+      sql`lower(${creatorProfiles.username}) = lower(${username})`,
+      eq(users.status, "active"),
+    ))
+    .limit(1)
+    .as("profile");
+
   return db
-      .select({
-        username: creatorProfiles.username,
-        bio: legacy ? sql`null::text` : creatorProfiles.bio,
-        about: legacy ? creatorProfiles.bio : creatorProfiles.about,
-        profilePhoto: creatorProfiles.profilePhoto,
-        fullName: users.fullName,
-        supporters: sql`(COUNT(${creatorEarnings.id}) + ${mockCheckoutEnabled ? mockSupportCount : 0})::int`,
-      })
-      .from(creatorProfiles)
-      .innerJoin(users, eq(creatorProfiles.userId, users.id))
-      .leftJoin(
-        creatorEarnings,
-        eq(creatorEarnings.creatorProfileId, creatorProfiles.id),
-      )
-      .where(and(
-        sql`lower(${creatorProfiles.username}) = lower(${username})`,
-        eq(users.status, "active"),
-      ))
-      .groupBy(creatorProfiles.id, users.fullName)
-      .limit(1);
+    .select({
+      maintenance: platformControls.maintenance,
+      checkoutPolicy: platformControls.checkoutPolicy,
+      profile: {
+        username: profile.username, bio: profile.bio, about: profile.about,
+        profilePhoto: profile.profilePhoto, fullName: profile.fullName, supporters: profile.supporters,
+      },
+    })
+    .from(platformControls)
+    .leftJoinLateral(profile, sql`true`)
+    .where(eq(platformControls.id, 1));
 }
 
 const getPublicProfile = async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     const username = req.params.username;
-    const [profile] = await readPublicProfile(username).catch((error) => {
+    const [result] = await readPublicProfile(username).catch((error) => {
       const databaseError = error.cause ?? error;
       if (databaseError.code !== "42703" || !databaseError.message.includes("creator_profiles.about")) {
         throw error;
@@ -136,7 +150,9 @@ const getPublicProfile = async (req, res) => {
       return readPublicProfile(username, { legacy: true });
     });
 
-    if (!profile) {
+    if (!result) return respondToUnavailableControls(res, new Error("Platform controls are not initialized."));
+    if (result.maintenance) return respondToMaintenance(res);
+    if (!result.profile) {
       return res.status(404).json({
         message: "Creator page not found.",
       });
@@ -144,9 +160,16 @@ const getPublicProfile = async (req, res) => {
 
     return res.status(200).json({
       message: "Creator page retrieved successfully.",
-      data: { ...profile, checkoutAvailable: sandboxEnabled, checkoutPaused: req.platformControls.checkoutPolicy !== "open" },
+      data: { ...result.profile, checkoutAvailable: sandboxEnabled, checkoutPaused: result.checkoutPolicy !== "open" },
     });
   } catch (error) {
+    // Keep platform failures and maintenance ahead of profile errors on the exceptional path.
+    try {
+      const { maintenance } = await readControls();
+      if (maintenance) return respondToMaintenance(res);
+    } catch (controlsError) {
+      return respondToUnavailableControls(res, controlsError);
+    }
     console.error("Get public profile error:", error);
 
     return res.status(500).json({

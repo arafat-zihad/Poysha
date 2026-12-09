@@ -1,16 +1,15 @@
 const bcrypt = require("bcryptjs");
-const { randomBytes } = require("node:crypto");
 const { and, eq, lte, sql } = require("drizzle-orm");
 
 const { db } = require("../config/db");
 const { reservedUsernames } = require("../config/reserved-usernames");
+const { currentCreatorFields } = require("../middleware/auth.middleware");
 const { isFrontendRequest } = require("../middleware/frontend-origin");
 const { maintenanceMessage, readControls, registrationsMessage } = require("../services/platform-controls");
 const { users, creatorProfiles, accountActivity, revokedCreatorSessions } = require("../db/schema");
 const { profileRevision } = require("../services/creator-profile");
 const { readSession, sessionCookieOptions, setSessionCookie } = require("../services/creator-session");
-
-const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
+const { missingAccountPasswordHash } = require("../services/passwords");
 
 function validateUsername(username) {
   if (!username) return { status: 400, message: "Enter a username." };
@@ -191,7 +190,7 @@ const login = async (req, res) => {
       .where(and(sql`lower(${users.email}) = ${normalizedEmail}`, eq(users.role, "creator")))
       .limit(1);
 
-    const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? dummyHash);
+    const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? missingAccountPasswordHash);
     if (!user || !passwordMatches) {
       return res.status(401).json({ message: "Invalid email or password." });
     }
@@ -242,21 +241,14 @@ const login = async (req, res) => {
 
 const getMe = async (req, res) => {
   try {
-    const [result] = await db
-      .select({
-        id: users.id,
-        fullName: users.fullName,
-        email: users.email,
-        role: users.role,
-        username: creatorProfiles.username,
-        profilePhoto: creatorProfiles.profilePhoto,
-        bio: creatorProfiles.bio,
-        about: creatorProfiles.about,
-      })
+    // The session lookup includes these fields on the normal path. If the join
+    // failed, checking the session alone preserves the profile endpoint's error.
+    const result = req.currentCreator ?? (await db
+      .select(currentCreatorFields)
       .from(users)
       .leftJoin(creatorProfiles, eq(users.id, creatorProfiles.userId))
       .where(eq(users.id, req.user.userId))
-      .limit(1);
+      .limit(1))[0];
 
     if (!result) {
       return res.status(404).json({
