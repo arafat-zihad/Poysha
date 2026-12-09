@@ -10,6 +10,8 @@
 
 The API listens on port `5001` by default. `FRONTEND_URL` must be the frontend's HTTP or HTTPS origin; the API uses it for credentialed CORS.
 
+Drizzle replays the SQL files and journal in `drizzle/`. Migration generation uses the latest schema snapshot. The snapshots preceding migration `0017` are available in Git history for work on older migrations.
+
 The frontend defaults to `http://localhost:5001` for API requests. For another API host, set `NEXT_PUBLIC_API_URL` in the frontend's `.env.local` file.
 
 Auth attempt limits are shared across API instances using PostgreSQL. If Express runs behind a reverse proxy, set `TRUSTED_PROXY_CIDRS` to the exact proxy IPs or networks you operate and ensure the edge overwrites client forwarding headers. Leave it empty for direct traffic.

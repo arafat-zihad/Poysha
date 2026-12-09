@@ -18,6 +18,8 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 For a public deployment, run `npm run build` followed by `npm start`, or use your hosting platform’s production build. Development mode includes a browser overlay with diagnostic details.
 
+Use `npx shadcn@4.23.0 add <component>` when adding shadcn/ui components.
+
 ## Chokh Analytics
 
 Create a site in your [Chokh instance](https://chokh.dev/quickstart/) and set these variables in `frontend/.env.local` or in the frontend deployment environment before building. The integration requires Node.js 22 or later.

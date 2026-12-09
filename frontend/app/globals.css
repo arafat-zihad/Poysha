@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 :root {
   --yellow: #ffdd00;
@@ -29,13 +28,6 @@ button, input { font: inherit; }
   .interaction-feedback, dialog.panel-enter[open] {
     animation: interaction-enter var(--feedback-duration) ease-out;
   }
-
-  [data-slot="accordion-content"] {
-    height: var(--accordion-panel-height);
-    transition: height var(--feedback-duration) ease-out;
-  }
-
-  [data-slot="accordion-content"]:is([data-starting-style], [data-ending-style]) { height: 0; }
 }
 
 @keyframes interaction-enter {
