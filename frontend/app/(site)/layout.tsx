@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@chokh/next";
-import { BrandFont } from "@/src/components/layout/brand-font";
+import "../fonts/plus-jakarta-sans.css";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -18,9 +18,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="en" className="h-full antialiased" data-scroll-behavior="smooth">
-      <head>
-        <BrandFont />
-      </head>
       <body className="min-h-full flex flex-col">
         {children}
         {chokhSiteId && process.env.NEXT_PUBLIC_CHOKH_URL && (

@@ -4,6 +4,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -36,10 +37,7 @@ import {
   type CreatorProfileUpdate,
   type EarningsSummary,
 } from "@/src/lib/api";
-import { CreatorProfileSettings } from "./creator-profile-settings";
-import { CreatorAnalytics } from "./creator-analytics";
 import { CreatorSupporters } from "./creator-supporters";
-import { CreatorWithdrawalsPanel } from "./creator-withdrawals";
 import { DashboardSectionHeading } from "./dashboard-section-heading";
 import { useSiteHost } from "@/src/lib/use-site-host";
 import { withdrawalCurrency } from "@/src/lib/withdrawals";
@@ -48,6 +46,20 @@ type DashboardSection = "home" | "analytics" | "withdrawals" | "settings";
 type IconType = typeof Home;
 
 const dashboardContainer = "mx-auto w-full max-w-[1120px] px-4 sm:px-8 lg:px-10";
+
+function DashboardSectionLoading() {
+  return <p role="status" className="text-sm text-neutral-500">Loading section…</p>;
+}
+
+const CreatorAnalytics = dynamic(() => import("./creator-analytics").then((module) => module.CreatorAnalytics), {
+  loading: DashboardSectionLoading,
+});
+const CreatorWithdrawalsPanel = dynamic(() => import("./creator-withdrawals").then((module) => module.CreatorWithdrawalsPanel), {
+  loading: DashboardSectionLoading,
+});
+const CreatorProfileSettings = dynamic(() => import("./creator-profile-settings").then((module) => module.CreatorProfileSettings), {
+  loading: DashboardSectionLoading,
+});
 
 const navigation: {
   id: DashboardSection;
@@ -141,12 +153,16 @@ export function CreatorDashboard({ username }: { username: string }) {
   const copyTimer = useRef<number | undefined>(undefined);
   const sectionContent = useRef<HTMLDivElement>(null);
   const previousSection = useRef(section);
+  const [hasOpenedSettings, setHasOpenedSettings] = useState(section === "settings");
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
   const siteHost = useSiteHost();
   const publicUrl = `${siteHost}${publicPath}`;
   const isCopied = copiedLink === publicUrl;
+
+  // Mount Settings on its first visit and keep its local draft while switching sections.
+  if (section === "settings" && !hasOpenedSettings) setHasOpenedSettings(true);
 
   function sectionHref(id: DashboardSection) {
     const params = new URLSearchParams(searchParams.toString());
@@ -587,7 +603,7 @@ export function CreatorDashboard({ username }: { username: string }) {
             {section === "analytics" && <CreatorAnalytics key={profile.username} username={profile.username ?? username} />}
             {section === "withdrawals" && <CreatorWithdrawalsPanel homeHref={sectionHref("home")} />}
 
-            <div hidden={section !== "settings"} className="space-y-5 sm:space-y-6">
+            {hasOpenedSettings && <div hidden={section !== "settings"} className="space-y-5 sm:space-y-6">
               <DashboardSectionHeading
                 title="Settings"
                 description="Update what supporters see on your creator page."
@@ -602,7 +618,7 @@ export function CreatorDashboard({ username }: { username: string }) {
                 onCopy={() => void copyProfileUrl()}
                 onSave={saveProfile}
               />
-            </div>
+            </div>}
           </div>
 
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5 text-xs text-neutral-400">

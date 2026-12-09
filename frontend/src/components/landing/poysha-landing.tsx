@@ -1,17 +1,9 @@
-"use client";
-
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { Avatar } from "@base-ui/react/avatar";
 import { Heart, Link2, Mic, Minus, Palette, PenLine, Plus, Share2, Video, Wallet, Zap } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { useState } from "react";
-import { joinUrl } from "@/src/lib/join-url";
+import { LandingUsername, SignupLink, UsernameExample, UsernameForm } from "./landing-username";
+import { SupportPreview } from "./support-preview";
 
 const Arrow = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-[2]">
@@ -19,49 +11,7 @@ const Arrow = () => (
   </svg>
 );
 
-function SupportPreview() {
-  const [preset, setPreset] = useState<number | null>(100);
-  const [custom, setCustom] = useState("");
-  const amount = preset ?? Number(custom);
-  const valid = amount > 0 && (preset !== null || /^\d{1,10}(?:\.\d{1,2})?$/.test(custom));
-  const total = `৳${(valid ? amount : 0).toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
-
-  return (
-    <Card className="landing-metal-rim w-full max-w-[390px] gap-5 rounded-[26px] p-5 text-neutral-950 shadow-lg ring-0 sm:rounded-[30px] sm:p-7">
-      <h3 className="text-[21px] font-bold tracking-tight">
-        Support <span className="underline decoration-[#ffdd00] decoration-2 underline-offset-[7px]">Aarav</span>
-      </h3>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Preview support amount">
-        {[100, 300].map((value) => (
-          <Button key={value} type="button" variant="outline" aria-pressed={preset === value}
-            onClick={() => { setPreset(value); setCustom(""); }}
-            className={`h-12 min-w-0 rounded-xl px-1 text-sm ${preset === value
-              ? "border-[#101014] bg-[#101014] text-white hover:bg-[#101014] hover:text-white"
-              : "border-[#e8e7e2] bg-white text-[#77766f]"}`}>
-            ৳{value}
-          </Button>
-        ))}
-        <Input aria-label="Custom preview amount in taka" inputMode="decimal" placeholder="Custom"
-          className="h-12 rounded-xl border-[#e8e7e2] px-1 text-center text-sm placeholder:text-[#77766f]"
-          value={custom} onChange={(event) => { setPreset(null); setCustom(event.target.value); }} />
-      </div>
-      <div aria-live="polite" className="grid min-h-[116px] place-content-center justify-items-center rounded-[18px] border border-[#ffe46d] bg-[#fffef7] p-3">
-        <span className="text-[10px] font-extrabold uppercase tracking-[2px] text-[#77766f]">Total support</span>
-        <strong className="break-all text-center text-[38px] leading-tight tracking-tight">{total}</strong>
-      </div>
-      <div aria-label={`Support ${total}, preview`} className="landing-metal-rim flex min-h-12 flex-wrap items-center justify-center gap-x-2 rounded-full px-3 text-center text-sm font-bold text-[#565347] [--metal-fill:#ffed9b] [--metal-rim-width:3px]">
-        <Heart className="size-4 fill-[#e3b600] stroke-[#e3b600]" aria-hidden="true" />
-        <span className="break-all">Support {total}</span>
-      </div>
-    </Card>
-  );
-}
-
 export function PoyshaLanding() {
-  const router = useRouter();
-  const [username, setUsername] = useState("");
-  const signupHref = joinUrl(username);
-
   const faqs = [
     ["How do supporters pay?", "Supporters can pay with bKash, Nagad, Rocket, or cards. Poysha shows the available options on your support page."],
     ["How quickly can I receive my money?", "You can request a withdrawal directly to your mobile wallet. Processing times depend on the payment provider and verification status."],
@@ -70,7 +20,7 @@ export function PoyshaLanding() {
   ];
 
   return (
-    <>
+    <LandingUsername>
       <nav className="site-nav">
         <div className="nav-inner">
           <Link href="/" className="brand" aria-label="Poysha home">
@@ -79,7 +29,7 @@ export function PoyshaLanding() {
           </Link>
           <div className="nav-actions">
             <Link href="/login" className="nav-login">Log in</Link>
-            <Link href={signupHref} prefetch={false} className="nav-signup landing-metal-rim">Sign up</Link>
+            <SignupLink className="nav-signup landing-metal-rim">Sign up</SignupLink>
           </div>
         </div>
       </nav>
@@ -92,37 +42,27 @@ export function PoyshaLanding() {
               { Icon: Video, tone: "bg-sky-100 text-sky-950" },
               { Icon: Mic, tone: "bg-emerald-100 text-emerald-950" },
             ].map(({ Icon, tone }) => (
-              <Avatar.Root key={tone} data-slot="avatar" className="landing-metal-rim grid size-9 shrink-0 place-items-center overflow-hidden rounded-full shadow-sm">
-                <Avatar.Fallback data-slot="avatar-fallback" className={`grid size-full place-items-center rounded-full ${tone}`}>
+              <span key={tone} className="landing-metal-rim grid size-9 shrink-0 place-items-center overflow-hidden rounded-full shadow-sm">
+                <span className={`grid size-full place-items-center rounded-full ${tone}`}>
                   <Icon className="size-4" strokeWidth={1.75} />
-                </Avatar.Fallback>
-              </Avatar.Root>
+                </span>
+              </span>
             ))}
           </div>
           <p className="text-sm font-semibold text-neutral-600">For Bangladeshi creators</p>
         </div>
         <h1>Start earning from <span className="hero-emphasis">creativity</span></h1>
         <p className="hero-copy">The simplest way for Bangladeshi creators to accept support. Receive one-time payments and withdraw to your local wallet.</p>
-        <form action="/join" className="username-form" onSubmit={(event) => {
-          event.preventDefault();
-          const user = String(new FormData(event.currentTarget).get("user") ?? "");
-          router.push(joinUrl(user));
-        }}>
-          <label className="username-box">
-            <span>poysha.bd/</span>
-            <input name="user" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="username" aria-label="Username" />
-          </label>
-          <button type="submit" className="hero-button landing-metal-rim">Start my Page <Arrow /></button>
-        </form>
+        <UsernameForm>Start my Page <Arrow /></UsernameForm>
       </section>
 
       <section className="how-section relative">
-        <Separator className="absolute inset-x-0 top-0 mx-auto max-w-[1180px] bg-gradient-to-r from-transparent via-amber-200 to-transparent data-horizontal:w-[calc(100%-2rem)]" />
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 mx-auto h-px w-[calc(100%-2rem)] max-w-[1180px] bg-gradient-to-r from-transparent via-amber-200 to-transparent" />
         <div className="section-eyebrow">How it works</div>
         <h2 className="section-title">From zero to earning in 3 simple steps.</h2>
         <ol className="steps-grid list-none p-0">
           {[
-            { number: "01", Icon: PenLine, color: "bg-[#ffed83] text-amber-950", title: "Create your Page", copy: <>Claim your unique username (e.g., poysha.bd/<strong>{username || "rafsan"}</strong>) and set up your profile.</> },
+            { number: "01", Icon: PenLine, color: "bg-[#ffed83] text-amber-950", title: "Create your Page", copy: <>Claim your unique username (e.g., poysha.bd/<UsernameExample />) and set up your profile.</> },
             { number: "02", Icon: Link2, color: "bg-sky-100 text-sky-950", title: "Share your Link", copy: "Add your Poysha link to Facebook, YouTube, Instagram, or anywhere your audience follows you." },
             { number: "03", Icon: Wallet, color: "bg-emerald-100 text-emerald-950", title: "Get Paid", copy: "Your supporters pay with local payment methods. You withdraw directly to your mobile wallet." },
           ].map(({ number, Icon, color, title, copy }) => (
@@ -153,7 +93,12 @@ export function PoyshaLanding() {
           <p>Give your audience a simple way to send one-time support and leave a message with it.</p>
         </div>
         <div className="support-card-wrap p-3 sm:p-6">
-          <SupportPreview />
+          <Card className="landing-metal-rim w-full max-w-[390px] gap-5 rounded-[26px] p-5 text-neutral-950 shadow-lg ring-0 sm:rounded-[30px] sm:p-7">
+            <h3 className="text-[21px] font-bold tracking-tight">
+              Support <span className="underline decoration-[#ffdd00] decoration-2 underline-offset-[7px]">Aarav</span>
+            </h3>
+            <SupportPreview />
+          </Card>
         </div>
       </section>
 
@@ -224,38 +169,38 @@ export function PoyshaLanding() {
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">Everything you need to know about getting started on Poysha.</p>
           </header>
-          <Accordion className="gap-3 sm:gap-4">
+          <div className="grid gap-3 sm:gap-4">
             {faqs.map(([question, answer]) => (
-              <AccordionItem value={question} key={question} className="rounded-2xl bg-slate-50 not-last:border-b-0">
-                <AccordionTrigger className="min-h-[64px] items-center gap-4 rounded-2xl border-0 px-4 py-4 text-slate-950 hover:no-underline focus-visible:ring-neutral-400 sm:min-h-[80px] sm:px-6 [&_[data-slot=accordion-trigger-icon]]:hidden">
+              <details name="landing-faq" key={question} className="group rounded-2xl bg-slate-50">
+                <summary className="flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-4 py-4 text-slate-950 focus-visible:outline-2 focus-visible:outline-neutral-400 sm:min-h-[80px] sm:px-6 [&::-webkit-details-marker]:hidden">
                   <span className="text-base font-bold sm:text-lg">{question}</span>
                   <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-600">
-                    <Plus className="size-4 group-aria-expanded/accordion-trigger:hidden" />
-                    <Minus className="hidden size-4 group-aria-expanded/accordion-trigger:block" />
+                    <Plus className="size-4 group-open:hidden" />
+                    <Minus className="hidden size-4 group-open:block" />
                   </span>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 pb-5 text-base leading-relaxed text-slate-600 sm:px-6 sm:pb-6">
+                </summary>
+                <div className="px-4 pb-5 text-base leading-relaxed text-slate-600 motion-safe:group-open:animate-[interaction-enter_var(--feedback-duration)_ease-out] sm:px-6 sm:pb-6">
                   <p className="max-w-[65ch]">{answer}</p>
-                </AccordionContent>
-              </AccordionItem>
+                </div>
+              </details>
             ))}
-          </Accordion>
+          </div>
         </div>
       </section>
 
       <section className="final-cta">
         <h2 className="section-title">Ready to get paid for your creativity?</h2>
-        <Link href={signupHref} prefetch={false} className="cta-button landing-metal-rim">Create your Page <Arrow /></Link>
+        <SignupLink className="cta-button landing-metal-rim">Create your Page <Arrow /></SignupLink>
         <p>Free to start</p>
       </section>
 
       <footer className="site-footer">
         <div className="footer-main">
           <Link href="/" className="footer-brand"><Image className="brand-mark" src="/poysha-logo.png" alt="" width={34} height={34} /><span>Poysha</span></Link>
-          <div><Link href="/login">Log in</Link><Link href={signupHref} prefetch={false}>Sign up</Link></div>
+          <div><Link href="/login">Log in</Link><SignupLink>Sign up</SignupLink></div>
         </div>
         <div className="footer-bottom"><span>© 2026 Poysha</span><span>Made for Bangladeshi creators</span></div>
       </footer>
-    </>
+    </LandingUsername>
   );
 }
