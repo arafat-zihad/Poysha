@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Poysha",
+    "slug": "poysha",
+    "version": "0.1.0",
+    "scheme": "poysha",
+    "icon": "./assets/poysha.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "bd.poysha.creator",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "bd.poysha.creator",
+      "predictiveBackGestureEnabled": true,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.CAMERA"]
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/poysha.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-image-picker", {
+        "photosPermission": "Allow Poysha to choose a photo for your public profile.",
+        "cameraPermission": false,
+        "microphonePermission": false
+      }],
+      ["expo-splash-screen", {
+        "backgroundColor": "#151513",
+        "image": "./assets/poysha.png",
+        "imageWidth": 76
+      }]
+    ]
+  }
+}

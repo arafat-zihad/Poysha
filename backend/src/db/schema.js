@@ -81,6 +81,7 @@ const creatorProfiles = pgTable(
 
     bio: varchar("bio", { length: 300 }),
     about: varchar("about", { length: 2000 }),
+    featuredLink: varchar("featured_link", { length: 2048 }),
 
     createdAt: timestamp("created_at", {
       withTimezone: true,

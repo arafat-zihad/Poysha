@@ -8,7 +8,7 @@ const { isFrontendRequest } = require("../middleware/frontend-origin");
 const { maintenanceMessage, readControls, registrationsMessage } = require("../services/platform-controls");
 const { users, creatorProfiles, accountActivity, revokedCreatorSessions } = require("../db/schema");
 const { profileRevision } = require("../services/creator-profile");
-const { readSession, sessionCookieOptions, setSessionCookie } = require("../services/creator-session");
+const { creatorSessionToken, issueSession, readSession, sessionCookieOptions } = require("../services/creator-session");
 const { missingAccountPasswordHash } = require("../services/passwords");
 
 function validateUsername(username) {
@@ -124,11 +124,11 @@ const register = async (req, res) => {
 
     if (result.blocked) return res.status(503).json({ message: result.blocked });
     const { sessionVersion, ...user } = result.user;
-    setSessionCookie(res, { ...user, sessionVersion });
+    const session = issueSession(res, { ...user, sessionVersion });
 
     return res.status(201).json({
       message: "Creator account created successfully.",
-      data: { user, profile: result.profile },
+      data: { user, profile: result.profile, ...session },
     });
   } catch (error) {
     const dbError = error.cause ?? error;
@@ -213,11 +213,12 @@ const login = async (req, res) => {
     if (!account) {
       return res.status(401).json({ message: "Account access changed. Please sign in again." });
     }
-    setSessionCookie(res, account);
+    const session = issueSession(res, account);
 
     return res.status(200).json({
       message: "Login successful.",
       data: {
+        ...session,
         id: account.id,
         fullName: account.fullName,
         email: account.email,
@@ -270,14 +271,15 @@ const getMe = async (req, res) => {
 };
 
 const logout = async (req, res) => {
-  if (!isFrontendRequest(req)) {
+  const mobile = res.locals.mobileCreator === true;
+  if (!mobile && !isFrontendRequest(req)) {
     return res.status(403).json({ message: "This request did not come from Poysha." });
   }
   let session;
   try {
-    session = readSession(req.cookies?.token);
+    session = readSession(creatorSessionToken(req, res), { mobile });
   } catch {
-    // Expired or invalid cookies only need to be cleared.
+    // An expired or invalid token does not need revocation.
   }
 
   if (session) {
@@ -288,7 +290,7 @@ const logout = async (req, res) => {
       await tx.delete(revokedCreatorSessions).where(lte(revokedCreatorSessions.expiresAt, sql`statement_timestamp()`));
     });
   }
-  res.clearCookie("token", sessionCookieOptions());
+  if (!mobile) res.clearCookie("token", sessionCookieOptions());
   return res.status(200).json({ message: "Logged out successfully.", data: null });
 };
 

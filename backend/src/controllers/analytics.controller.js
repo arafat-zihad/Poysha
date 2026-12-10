@@ -72,6 +72,12 @@ async function getCreatorAnalytics(req, res) {
       return res.status(503).json({ message: "Creator analytics is not configured yet. Contact Poysha support." });
     }
 
+    if (res.locals.mobileCreator) {
+      const data = await readCreatorAnalytics(profile, Number(days ?? 7), { sharePerformance: true });
+      if (!data) return res.status(503).json({ message: "Creator analytics is temporarily unavailable." });
+      return res.json({ message: "Creator analytics retrieved successfully.", data });
+    }
+
     if (days !== undefined) {
       const views = await readCreatorAnalytics(profile, Number(days));
       if (!views) {

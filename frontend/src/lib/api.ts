@@ -74,10 +74,11 @@ export type Account = {
   profilePhoto: string | null;
   bio: string | null;
   about: string | null;
+  featuredLink?: string | null;
 };
 
 export type PublicCreatorProfile = Omit<
-  Pick<Account, "username" | "fullName" | "profilePhoto" | "bio" | "about">,
+  Pick<Account, "username" | "fullName" | "profilePhoto" | "bio" | "about" | "featuredLink">,
   "username"
 > & {
   username: string;
@@ -217,12 +218,13 @@ export type CreatorProfileUpdate = {
   username: string;
   bio: string;
   about: string;
+  featuredLink?: string | null;
   profilePhoto: string | null;
   profileRevision?: string;
 };
 
 export function updateCreatorProfile(input: CreatorProfileUpdate) {
-  return request<Pick<Account, "fullName" | "bio" | "about" | "profilePhoto" | "username" | "profileRevision">>(
+  return request<Pick<Account, "fullName" | "bio" | "about" | "featuredLink" | "profilePhoto" | "username" | "profileRevision">>(
     "/api/creator/profile",
     {
       method: "PATCH",

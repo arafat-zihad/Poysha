@@ -2,7 +2,7 @@ const { and, eq, isNull } = require("drizzle-orm");
 const { db } = require("../config/db");
 const { creatorProfiles, revokedCreatorSessions, users } = require("../db/schema");
 
-const { readSession } = require("../services/creator-session");
+const { creatorSessionToken, readSession } = require("../services/creator-session");
 
 const currentCreatorFields = {
   id: users.id,
@@ -13,6 +13,7 @@ const currentCreatorFields = {
   profilePhoto: creatorProfiles.profilePhoto,
   bio: creatorProfiles.bio,
   about: creatorProfiles.about,
+  featuredLink: creatorProfiles.featuredLink,
 };
 
 async function readAccountForSession(session, includeProfile) {
@@ -31,14 +32,14 @@ async function readAccountForSession(session, includeProfile) {
 
 async function protectCreator(req, res, next, includeProfile = false) {
   res.set("Cache-Control", "private, no-store");
-  const token = req.cookies?.token;
+  const token = creatorSessionToken(req, res);
   if (!token) {
     return res.status(401).json({ message: "Authentication required. Please log in." });
   }
 
   let session;
   try {
-    session = readSession(token);
+    session = readSession(token, { mobile: res.locals.mobileCreator });
   } catch {
     return res.status(401).json({
       message: "Invalid or expired session. Please log in again.",

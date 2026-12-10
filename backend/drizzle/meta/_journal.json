@@ -127,6 +127,20 @@
       "when": 1796832208642,
       "tag": "0017_creator_read_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796906192052,
+      "tag": "0018_creator_featured_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796907977584,
+      "tag": "0019_reserve_download_username",
+      "breakpoints": true
     }
   ]
 }

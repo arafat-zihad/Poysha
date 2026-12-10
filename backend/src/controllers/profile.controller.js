@@ -8,8 +8,8 @@ const { readControls, respondToMaintenance, respondToUnavailableControls } = req
 
 const updateProfile = async (req, res) => {
   try {
-    const { values, error, status } = parseProfileUpdate(req.body);
-    if (error) return res.status(status ?? 400).json({ message: error });
+    const { values, error, status, field } = parseProfileUpdate(req.body);
+    if (error) return res.status(status ?? 400).json({ message: error, field });
     const userId = req.user.userId;
     const updatedProfile = await db.transaction(async (tx) => {
       const account = await readEditableCreator(tx, userId, { lock: true });
@@ -27,9 +27,9 @@ const updateProfile = async (req, res) => {
           createdAt: sql`clock_timestamp()`,
         });
       }
-      const { username, bio, about, profilePhoto, fullName } = row;
+      const { username, bio, about, profilePhoto, featuredLink, fullName } = row;
       return {
-        username, bio, about, profilePhoto, updatedAt, profileRevision: profileRevision(row),
+        username, bio, about, profilePhoto, featuredLink, updatedAt, profileRevision: profileRevision(row),
         ...(values.fullName !== undefined && { fullName }),
       };
     });
@@ -58,7 +58,7 @@ const updateProfile = async (req, res) => {
     const databaseCode = error.cause?.code ?? error.code;
     if (databaseCode === "23505") {
       return res.status(409).json({
-        message: "This username is already taken.",
+        message: "This username is already taken.", field: "username",
       });
     }
 
@@ -76,6 +76,7 @@ const getProfile = async (req, res) => {
         username: creatorProfiles.username,
         bio: creatorProfiles.bio,
         about: creatorProfiles.about,
+        featuredLink: creatorProfiles.featuredLink,
         profilePhoto: creatorProfiles.profilePhoto,
       })
       .from(creatorProfiles)
@@ -101,12 +102,13 @@ const getProfile = async (req, res) => {
   }
 };
 
-function readPublicProfile(username, { legacy = false } = {}) {
+function readPublicProfile(username, { legacy = false, hasFeaturedLink = true } = {}) {
   const profile = db
     .select({
       username: creatorProfiles.username,
       bio: legacy ? sql`null::text`.as("bio") : creatorProfiles.bio,
       about: legacy ? sql`${creatorProfiles.bio}`.as("about") : creatorProfiles.about,
+      featuredLink: hasFeaturedLink ? creatorProfiles.featuredLink : sql`null::text`.as("featured_link"),
       profilePhoto: creatorProfiles.profilePhoto,
       fullName: users.fullName,
       supporters: sql`((SELECT COUNT(*) FROM ${creatorEarnings}
@@ -130,6 +132,7 @@ function readPublicProfile(username, { legacy = false } = {}) {
       profile: {
         username: profile.username, bio: profile.bio, about: profile.about,
         profilePhoto: profile.profilePhoto, fullName: profile.fullName, supporters: profile.supporters,
+        featuredLink: profile.featuredLink,
       },
     })
     .from(platformControls)
@@ -143,11 +146,15 @@ const getPublicProfile = async (req, res) => {
     const username = req.params.username;
     const [result] = await readPublicProfile(username).catch((error) => {
       const databaseError = error.cause ?? error;
-      if (databaseError.code !== "42703" || !databaseError.message.includes("creator_profiles.about")) {
+      if (databaseError.code !== "42703") {
         throw error;
       }
+      if (databaseError.message.includes("creator_profiles.featured_link")) {
+        return readPublicProfile(username, { hasFeaturedLink: false });
+      }
+      if (!databaseError.message.includes("creator_profiles.about")) throw error;
       // Older schemas store the public About text in bio.
-      return readPublicProfile(username, { legacy: true });
+      return readPublicProfile(username, { legacy: true, hasFeaturedLink: false });
     });
 
     if (!result) return respondToUnavailableControls(res, new Error("Platform controls are not initialized."));

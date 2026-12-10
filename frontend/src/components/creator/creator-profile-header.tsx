@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Check, Share2 } from "lucide-react";
+import { ArrowUpRight, Check, Share2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -93,6 +93,13 @@ export function CreatorProfileHeader({ profile }: { profile: PublicCreatorProfil
         {shareNotice || (copied ? "Page link copied." : "")}
       </p>
       <CreatorAbout about={profile.about} />
+      {profile.featuredLink && (
+        <a href={profile.featuredLink} target="_blank" rel="noreferrer"
+          className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50">
+          <span className="[overflow-wrap:anywhere]">{new URL(profile.featuredLink).hostname}</span>
+          <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+        </a>
+      )}
     </Card>
   );
 }

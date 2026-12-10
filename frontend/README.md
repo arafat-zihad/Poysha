@@ -53,3 +53,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 ## Deploy on Vercel
 
 Use the [Poysha deployment guide](../DEPLOYMENT.md) to configure Vercel, Render, Neon, and the `poysha.bd` domains.
+
+### Android download
+
+The `/download` page displays the APK link when `POYSHA_ANDROID_APK_URL` is configured at build time. Set it to a public HTTPS URL for the signed APK. If your deployment serves the APK from `public/downloads/poysha-android.apk`, set it to `/downloads/poysha-android.apk`.
+
+Apply backend migrations `0018_creator_featured_link` and `0019_reserve_download_username`, then deploy the backend with the mobile API before publishing the download. Use the deployed Express origin for `EXPO_PUBLIC_API_URL` when building the APK.

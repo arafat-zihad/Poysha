@@ -1,0 +1,1 @@
+ALTER TABLE "creator_profiles" ADD COLUMN "featured_link" varchar(2048);

@@ -13,6 +13,7 @@ const withdrawalRoutes = require("./routes/withdrawal.routes");
 const analyticsRoutes = require("./routes/analytics.routes");
 const mockPaymentRoutes = require("./routes/mock-payment.routes");
 const adminRoutes = require("./routes/admin.routes");
+const mobileRoutes = require("./routes/mobile.routes");
 const { loadPlatformControls, requirePlatformAvailable } = require("./services/platform-controls");
 const { startHealthMonitor } = require("./services/system-health");
 const app = express();
@@ -76,6 +77,7 @@ app.use("/api/creator/withdrawals", platformGate, withdrawalRoutes);
 app.use("/api/creator/analytics", platformGate, analyticsRoutes);
 app.use("/api/mock-payments", platformGate, mockPaymentRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/mobile", mobileRoutes);
 
 app.get("/", (req, res) => {
   res.json({

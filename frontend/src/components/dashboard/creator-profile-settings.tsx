@@ -14,10 +14,11 @@ import { normalizeUsername } from "@/src/lib/validations";
 
 import { preparePhoto } from "@/src/lib/profile-photo";
 
-function externalPhoto(value: string) {
+function externalUrl(value: string, allowCredentials = false) {
   try {
     const url = new URL(value);
-    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
+    if (!["https:", "http:"].includes(url.protocol) || (!allowCredentials && (url.username || url.password))) return null;
+    return url.href;
   } catch {
     return null;
   }
@@ -38,6 +39,7 @@ export function CreatorProfileSettings({
   const [username, setUsername] = useState(profile.username ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [about, setAbout] = useState(profile.about ?? "");
+  const [featuredLink, setFeaturedLink] = useState(profile.featuredLink ?? "");
   const [photoUrl, setPhotoUrl] = useState(profile.profilePhoto?.startsWith("data:") ? "" : profile.profilePhoto ?? "");
   const [uploadedPhoto, setUploadedPhoto] = useState(profile.profilePhoto?.startsWith("data:image/jpeg;base64,") ? profile.profilePhoto : null);
   const [preview, setPreview] = useState<{ src: string; loaded: boolean }>();
@@ -45,15 +47,19 @@ export function CreatorProfileSettings({
   const [isPreparing, setIsPreparing] = useState(false);
 
   const link = photoUrl.trim();
-  const source = uploadedPhoto ?? externalPhoto(link);
+  const source = uploadedPhoto ?? externalUrl(link, true);
   const photoChanged = source !== profile.profilePhoto;
   const previewFailed = Boolean(source && preview?.src === source && !preview.loaded);
   const previewPending = Boolean(source && photoChanged && preview?.src !== source);
   const invalidLink = Boolean(link && !source);
+  const featuredUrl = externalUrl(featuredLink.trim());
+  const invalidFeatured = Boolean(featuredLink.trim() && (!featuredUrl || featuredUrl.length > 2048));
   const busy = isPreparing || isSaving;
   const dirty = fullName.trim() !== profile.fullName || username !== (profile.username ?? "") ||
-    bio.trim() !== (profile.bio ?? "") || about.trim() !== (profile.about ?? "") || photoChanged || invalidLink;
-  const canSave = dirty && !busy && Boolean(fullName.trim() && username) && !invalidLink && !previewPending && !(photoChanged && previewFailed);
+    bio.trim() !== (profile.bio ?? "") || about.trim() !== (profile.about ?? "") || photoChanged || invalidLink ||
+    featuredUrl !== (profile.featuredLink ?? null) || invalidFeatured;
+  const canSave = dirty && !busy && Boolean(fullName.trim() && username) && !invalidLink && !invalidFeatured &&
+    !previewPending && !(photoChanged && previewFailed);
   const photoMessage = photoError || (invalidLink
     ? "Enter a valid HTTP or HTTPS image URL."
     : previewFailed ? "This image could not load. Try a direct image link or upload a file."
@@ -77,7 +83,7 @@ export function CreatorProfileSettings({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSave) return;
-    void onSave({ fullName: fullName.trim(), username, bio, about, profilePhoto: source });
+    void onSave({ fullName: fullName.trim(), username, bio, about, profilePhoto: source, featuredLink: featuredUrl });
   }
 
   return (
@@ -118,6 +124,14 @@ export function CreatorProfileSettings({
                 onChange={(event) => setAbout(event.target.value)} placeholder="Tell supporters more about your work."
                 className="md:text-base min-h-28 resize-y border-neutral-200 px-3 py-2" />
               <p id="settings-about-count" className="text-right text-sm text-neutral-500">{about.length} / 2000</p>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="settings-featured-link">Featured link</Label>
+              <Input id="settings-featured-link" type="url" value={featuredLink} maxLength={2048}
+                placeholder="https://example.com" onChange={(event) => setFeaturedLink(event.target.value)}
+                aria-invalid={invalidFeatured || undefined} aria-describedby={invalidFeatured ? "featured-link-error" : undefined}
+                className="md:text-base h-10 border-neutral-200" />
+              {invalidFeatured && <p id="featured-link-error" className="text-sm text-red-700">Enter a full HTTP or HTTPS link.</p>}
             </div>
           </CardContent>
         </Card>
@@ -165,7 +179,7 @@ export function CreatorProfileSettings({
                   aria-invalid={invalidLink || previewFailed} aria-describedby="settings-photo-status"
                   onChange={(event) => {
                     const value = event.target.value;
-                    if (externalPhoto(value.trim()) !== source) setPreview(undefined);
+                    if (externalUrl(value.trim(), true) !== source) setPreview(undefined);
                     setUploadedPhoto(null);
                     setPhotoUrl(value);
                     setPhotoError("");
